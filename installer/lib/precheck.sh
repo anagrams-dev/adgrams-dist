@@ -45,6 +45,7 @@ _precheck_billing() {
 }
 
 # install が使う権限。testIamPermissions は、グループ・フォルダ・組織からの付与と gcloud のなりすましも数える
+# バケットの読み書きは確かめない。owner にはバケットの既定の IAM (projectOwner) が許すもので、プロジェクトの testIamPermissions には出ない
 PRECHECK_PERMISSIONS=(
   resourcemanager.projects.get
   resourcemanager.projects.setIamPolicy
@@ -55,11 +56,6 @@ PRECHECK_PERMISSIONS=(
   iam.serviceAccounts.get
   iam.serviceAccounts.getIamPolicy
   storage.buckets.create
-  storage.buckets.get
-  storage.buckets.update
-  storage.objects.create
-  storage.objects.get
-  storage.objects.delete
   artifactregistry.repositories.uploadArtifacts
   artifactregistry.repositories.downloadArtifacts
   artifactregistry.repositories.getIamPolicy
@@ -74,14 +70,9 @@ _precheck_permission_use() {
     iam.serviceAccounts.create) echo "adgrams-deployer と adgrams-updater を作る" ;;
     iam.serviceAccounts.setIamPolicy) echo "adgrams-deployer になりすませるようにする" ;;
     storage.buckets.create) echo "tfstate と入力値のバケットを作る" ;;
-    storage.buckets.get) echo "バケットの持ち主を確かめる" ;;
     resourcemanager.projects.getIamPolicy) echo "プロジェクトの権限を読んでから足す" ;;
     iam.serviceAccounts.get) echo "adgrams-deployer と adgrams-updater があるかを見る" ;;
     iam.serviceAccounts.getIamPolicy) echo "adgrams-deployer の権限を読んでから足す" ;;
-    storage.buckets.update) echo "バケットの設定を直す" ;;
-    storage.objects.create) echo "入力値を保存する" ;;
-    storage.objects.get) echo "保存した入力値を読む" ;;
-    storage.objects.delete) echo "保存した入力値を上書きする" ;;
     artifactregistry.repositories.uploadArtifacts) echo "署名を確かめたイメージを、このプロジェクトのレジストリに複製する" ;;
     artifactregistry.repositories.downloadArtifacts) echo "複製の前に、このプロジェクトのレジストリにあるものを確かめる" ;;
     artifactregistry.repositories.getIamPolicy) echo "レジストリの権限を読んでから足す" ;;
@@ -162,6 +153,11 @@ _precheck_verdict() {
 _precheck_org_policies() {
   local tfvars="$1" location value binary_authorization verdict
   local -a missing locations services
+
+  # 新しいプロジェクトでは無効で、組織ポリシーを読めない。有効にできなくても、読めたものは使う
+  if ! run_gcloud services enable orgpolicy.googleapis.com >/dev/null 2>&1; then
+    log_warn "組織ポリシーを読むための orgpolicy.googleapis.com を有効にできませんでした。"
+  fi
 
   if _precheck_policy run.managed.requireInvokerIam && _precheck_enforced "${PRECHECK_POLICY}"; then
     _precheck_problem "組織ポリシー run.managed.requireInvokerIam が効いています。ADgrams は Cloud Run の呼び出しの IAM を外して LB の後ろに置く (invoker_iam_disabled) ので、このプロジェクトに例外が要ります。"

@@ -1,5 +1,7 @@
 mock_provider "google" {}
 
+mock_provider "google-beta" {}
+
 override_data {
   target          = data.google_project.this
   override_during = plan
@@ -88,6 +90,14 @@ run "dns_stage_plans_only_zone_and_registry" {
 
   override_resource {
     target          = module.lb.google_compute_region_network_endpoint_group.this
+    override_during = plan
+    values = {
+      id = ["tripwire"]
+    }
+  }
+
+  override_resource {
+    target          = module.lb.google_project_service_identity.iap
     override_during = plan
     values = {
       id = ["tripwire"]

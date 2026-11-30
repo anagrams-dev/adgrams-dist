@@ -8,6 +8,13 @@ provider "google" {
   default_labels = local.default_labels
 }
 
+# google と同じにする (google-beta で作るものにも、Marketplace の帰属のラベルを落とさないため)
+provider "google-beta" {
+  project        = var.project_id
+  region         = var.region
+  default_labels = local.default_labels
+}
+
 data "google_project" "this" {
   project_id = var.project_id
 }

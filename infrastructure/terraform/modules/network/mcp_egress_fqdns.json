@@ -1,6 +1,7 @@
 {
   "catalog": [
     "ads-display.yahooapis.jp",
+    "ads-search.yahooapis.jp",
     "analyticsadmin.googleapis.com",
     "analyticsdata.googleapis.com",
     "googleads.googleapis.com",

@@ -7,5 +7,10 @@ terraform {
       source  = "hashicorp/google"
       version = "~> 8.12"
     }
+    # IAP のサービス エージェントを作るリソース (google_project_service_identity) が google-beta にしかない
+    google-beta = {
+      source  = "hashicorp/google-beta"
+      version = "~> 8.12"
+    }
   }
 }

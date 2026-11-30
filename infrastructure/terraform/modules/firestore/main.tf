@@ -7,7 +7,7 @@ locals {
     "media_apps.client_secret"        = { collection = "media_apps", field = "client_secret" }
     "media_apps.developer_token"      = { collection = "media_apps", field = "developer_token" }
     "media_connections.refresh_token" = { collection = "media_connections", field = "refresh_token" }
-    "media_connections.access_tokens" = { collection = "media_connections", field = "access_tokens" }
+    "media_connections.access_token"  = { collection = "media_connections", field = "access_token" }
     "oauth_states.code_verifier"      = { collection = "oauth_states", field = "code_verifier" }
     "stored_events.event_body"        = { collection = "stored_events", field = "event_body" }
     "stored_events.context"           = { collection = "stored_events", field = "context" }

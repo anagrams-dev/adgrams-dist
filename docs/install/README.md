@@ -24,7 +24,7 @@
 | プロジェクト ID | `adgrams-prod-1234` | ADgrams だけを置く、新しいプロジェクト。**作るまで社外に出さない** |
 | 最初の ADgrams の管理者のメール | `admin@example.com` | |
 | 画面に入れる人とグループ | `group:adgrams-users@example.com,user:admin@example.com` | 最初の管理者も入れる |
-| MCP に届いてよい送り元 (1〜5 個) | `160.79.104.0/21,203.0.113.10/32` | claude.ai の出口 (要確認) と、会社の固定の IP。本番で `0.0.0.0/0` は使わない |
+| MCP に届いてよい送り元 (1〜5 個) | `160.79.104.0/21,153.61.208.0/20,203.0.113.10/32` | claude.ai の出口の 2 つ ([Anthropic の一覧](https://platform.claude.com/docs/en/api/ip-addresses)) と、会社の固定の IP。本番で `0.0.0.0/0` は使わない |
 
 途中で、次の人に頼む。先に声をかけておく。
 
@@ -298,6 +298,7 @@ gcloud iam service-accounts remove-iam-policy-binding "adgrams-deployer@${PROJEC
 | adgrams-deployer になりすませません | 権限の反映を待っている。数分待つ |
 | 配布用のレジストリから … のイメージを読めません | アナグラムに読み取りを頼む ([1.2](#12-アナグラムに読み取りを頼む)) |
 | … のイメージの署名を、配布物の公開鍵で確かめられません | 続けない。[診断](#診断) のファイルを付けて、アナグラムに知らせる |
+| IPv6 で Google の API (logging.googleapis.com) につながりません | Cloud Shell で `sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1` を実行してから、実行し直す。Cloud Shell を開き直すと元に戻るので、また出たら同じことをする |
 | plan を作れません・apply が失敗しました | 上に出た Terraform のエラーを直す |
 | 証明書が効きません | [2.6](#26-ns-レコードを足す) の `dig` と、`gcloud certificate-manager certificates list --project="${PROJECT_ID}"` の状態を見る |
 | この配布物の版 (…) は、…に入れた版 (…) より古いので、install しません | 最後に install・update した版のフォルダで実行し直す。戻すなら [前の版に戻す](#前の版に戻す) |
@@ -389,7 +390,7 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 
 ### 組織ポリシー
 
-インストーラの事前チェックが次を調べる。引っかかったら、組織の管理者に、このプロジェクトの例外を頼む。
+インストーラの事前チェックが次を調べる (読むために、このプロジェクトの `orgpolicy.googleapis.com` を有効にする)。引っかかったら、組織の管理者に、このプロジェクトの例外を頼む。
 
 | 制約 | 要ること |
 |---|---|
@@ -461,7 +462,7 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 
 1 回目の install:
 
-1. 事前チェック: 入力値の形・リージョン・課金・権限 (`testIamPermissions`)・組織ポリシー。直すものをすべて並べて止まる
+1. 事前チェック: 入力値の形・リージョン・課金・権限 (`testIamPermissions`)・組織ポリシー (読む前に `orgpolicy.googleapis.com` を有効にする)。直すものをすべて並べて止まる
 2. 版の確かめ: 配布物の版を、入力値のバケットの `deployed-release.json` (最後に install・update した版の記録) と比べ、同じ版のときだけ進む。記録が無いときは Cloud Run のサービスを読み、無ければ新しく建て、この配布物のイメージで動いていれば続きとして進み、別のイメージなら止まる
 3. 土台: API を有効にし、`<プロジェクト ID>-adgrams-tfstate` と `<プロジェクト ID>-adgrams-inputs` のバケット、サービスアカウント `adgrams-deployer` (Terraform を実行する。今は `roles/owner`。要確認) と `adgrams-updater` (イメージを替える。`roles/run.developer`) を作る。実行した人に `adgrams-deployer` のなりすまし (`roles/iam.serviceAccountTokenCreator`) を付け、通るまで最大 10 分ほど待つ
 4. 入力値を `terraform.tfvars.json` にして、入力値のバケットに置く (土台の後。2 回目からはここから読む。秘密は入れない)
@@ -497,14 +498,15 @@ update:
 
  - `cosign save` と `cosign load` で、署名ごと Artifact Registry に複製でき、複製した先で `cosign verify` が通るか
  - Artifact Registry が OCI の referrers API に応じるか。応じないと署名は `sha256-<hex>` の tag に置かれ、tag の上書きの禁止 (immutable tags) と、やり直しのときにぶつからないか
- - 事前チェックの権限の名前 (18 個) が、`testIamPermissions` にすべて受け付けられるか (違う名前があると、HTTP 400 で「確かめられませんでした」になる)
+ - 事前チェックの権限の名前 (13 個) が、`testIamPermissions` にすべて受け付けられるか (違う名前があると、HTTP 400 で「確かめられませんでした」になる)
  - 組織ポリシーの `--effective` の答えの形 (`spec.rules`)
+ - 事前チェックが `orgpolicy.googleapis.com` を有効にした直後に、組織ポリシーを読めるか (読めなければ、注意を出して進む)
  - Cloud Run の `describe` の答えの形 (v1 の `spec.template.spec.containers[0].image`・`status.latestCreatedRevisionName`、リビジョンの `spec.containers[0].image`) と、サービスが無いときの文 (`Cannot find service [<名前>]`)。install の版の確かめ・update の途中の失敗の報告・diagnose が読む
  - 最初の権限の付与から、なりすましが通るまでの時間 (待つのは 10 分)
  - `gcloud storage buckets create` と `update` が、値の無い `--public-access-prevention` を受けるか
  - Cloud Shell で、gcloud のアカウントと Terraform の既定の認証情報が同じ人になるか
  - ロックした監査ログのバケットがあるとき、プロジェクトの削除がどうなるか
- - claude.ai の出口の IP の範囲と、コネクタ用のクライアントのリダイレクト URI・Claude Code のコマンドの形
+ - コネクタ用のクライアントのリダイレクト URI と、Claude Code のコマンドの形
  - 新しい版で provider が上がった後に、前の版の配布物で戻せるか (前の版の Terraform が state を読めずに止まるかもしれない)
  - `asia-northeast2` (大阪) で、使う機能 (FQDN ルール・HSM の鍵など) がすべて使えるか
  - apply の途中で Cloud Shell が切れて残った state のロックを、[state のロックを外す](#state-のロックを外す) の `force-unlock` で、本物の Cloud Storage の backend から外せるか

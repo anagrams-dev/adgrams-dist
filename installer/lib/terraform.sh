@@ -48,6 +48,21 @@ tf() {
     "${bin}" -chdir="$(_tf_dir)" "$@"
 }
 
+# Cloud Shell は IPv6 が有効なのに IPv6 で外へつながらないことがあり、そのとき Terraform は Google の API に IPv6 でつなごうとして失敗する
+tf_check_ipv6() {
+  local switch="${ADGRAMS_DISABLE_IPV6_FILE:-/proc/sys/net/ipv6/conf/all/disable_ipv6}"
+  local command='sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1'
+  # IPv6 の無いカーネルと、IPv6 を止めた後は、Terraform も IPv4 でつなぐ
+  [ -e "${switch}" ] || return 0
+  [ "$(cat "${switch}" 2>/dev/null)" != 1 ] || return 0
+  if curl -6 -sS -o /dev/null --connect-timeout 10 --max-time 30 https://logging.googleapis.com/ 2>/dev/null; then
+    return 0
+  fi
+  log_info "IPv6 を止めるコマンド (Cloud Shell を開き直すと元に戻ります):"
+  log_info "  ${command}"
+  die "IPv6 で Google の API (logging.googleapis.com) につながりません。このままでは Terraform が IPv6 でつなごうとして失敗するので、上のコマンドで IPv6 を止めてから、もう一度実行してください。"
+}
+
 tf_wait_impersonation() {
   local deployer
   deployer="$(tf_deployer)"
@@ -57,6 +72,7 @@ tf_wait_impersonation() {
 
 # state はいつもバケットにあり、backend の設定は PROJECT_ID だけで決まるので、前の設定は移さずに捨てる (-migrate-state は前のプロジェクトの state を写してしまう)
 tf_init() {
+  tf_check_ipv6
   tf_install
   tf_wait_impersonation
   tf init -input=false -reconfigure \

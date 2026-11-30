@@ -203,7 +203,7 @@ inputs_collect() {
       "最初の ADgrams の管理者のメールを、1 つ以上入れてください。"
     _inputs_ask_list accessors "IAP を通す人とグループ (user:・group:・domain: で始める。複数ならカンマで区切る)" inputs_is_member \
       "${_INPUTS_MEMBER_MSG}" 1 1000 "IAP を通す人かグループを、1 つ以上入れてください (いないと、誰も管理画面に入れません)。"
-    log_info "MCP に届いてよい送り元には、claude.ai の出口 (160.79.104.0/21。要確認) と、Claude Code を使う会社の固定の送り元を入れます。"
+    log_info "MCP に届いてよい送り元には、claude.ai の出口 (160.79.104.0/21 と 153.61.208.0/20) と、Claude Code を使う会社の固定の送り元を入れます。"
     _inputs_ask_list ranges "MCP に届いてよい送り元の CIDR (1〜5 個。カンマで区切る。どこからでも受けるなら 0.0.0.0/0)" inputs_is_cidr \
       "${_INPUTS_CIDR_MSG}" 1 5 "${_INPUTS_RANGES_COUNT_MSG}"
 

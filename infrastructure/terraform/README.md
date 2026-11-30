@@ -23,7 +23,7 @@ lefthook の pre-commit は、tflint を除く 1〜4 だけの `task terraform:v
 
 | ファイル | 内容 |
 |---|---|
-| `versions.tf` | Terraform `>= 1.17` と provider `google` の範囲 (`google-beta` は使わない)。版は `.terraform.lock.hcl` が固定する |
+| `versions.tf` | Terraform `>= 1.17` と provider `google`・`google-beta` の範囲 (`google-beta` は `google` に無いリソースだけ。今は IAP のサービス エージェント)。版は `.terraform.lock.hcl` が固定する |
 | `backend.tf` | `backend "gcs" {}` (空)。バケットは `terraform init -backend-config=...` で渡す |
 | `main.tf` | provider・モジュールの呼び出し (依存の向きは `lb → cloud_run`・`lb → dns` だけ) |
 | `service_accounts.tf` | `adgrams-{api,mcp,frontend}` のサービスアカウント (鍵は作らない) |
@@ -31,16 +31,16 @@ lefthook の pre-commit は、tflint を除く 1〜4 だけの `task terraform:v
 | `locals.tf` | 名前・ホスト・URL・ラベル (`goog-partner-solution`) |
 | `outputs.tf` | URL・サービスアカウント・バケットの名前など |
 | `.tflint.hcl` | tflint の設定 |
-| `modules/` | `project_services`・`network` (`mcp_egress_fqdns.json` を含む)・`firestore`・`kms`・`storage`・`logging`・`artifact_registry`・`cloud_run` (3 つのサービスと API の invoker)・`lb` (ALB・証明書・Cloud Armor・IAP)・`dns` (ゾーン・DNSSEC・A・証明書の CNAME・CAA) |
+| `modules/` | `project_services`・`network` (`mcp_egress_fqdns.json` を含む)・`firestore`・`kms`・`storage`・`logging`・`artifact_registry`・`cloud_run` (3 つのサービスと API の invoker)・`lb` (ALB・証明書・Cloud Armor・IAP とそのサービス エージェント)・`dns` (ゾーン・DNSSEC・A・証明書の CNAME・CAA) |
 
 ## provider の版を上げるとき
 
-Renovate が `google` を上げる。モジュールの `versions.tf` の範囲も同じ値にそろえる。手で上げるときは、全環境のハッシュを入れ直す。
+Renovate が `google` と `google-beta` を 1 つの PR で上げる。モジュールの `versions.tf` の範囲も同じ値にそろえる。手で上げるときは、全環境のハッシュを入れ直す。
 
 ```bash
 cd infrastructure/terraform
 terraform init -backend=false -upgrade
-terraform providers lock -platform=linux_amd64 -platform=darwin_arm64
+terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=darwin_amd64 -platform=darwin_arm64
 ```
 
 ## 最初の構築で気をつけること
@@ -55,6 +55,6 @@ terraform providers lock -platform=linux_amd64 -platform=darwin_arm64
 | ファイル | 内容 |
 |---|---|
 | `examples/test.tfvars.json` | テスト用。`kms_protection_level` が `SOFTWARE`、`audit_bucket_locked` と `deletion_protection` が `false` (`adgrams uninstall` でプロジェクトごと消せる) |
-| `examples/production.tfvars.json` | 本番の形。鍵・ロック・削除保護は既定の値 (HSM・ロックなし・保護あり。HSM とロックは顧客と決めてから)。`mcp_allowed_source_ranges` は claude.ai の出口 (`160.79.104.0/21`。要確認) と会社の固定の送り元の例 |
+| `examples/production.tfvars.json` | 本番の形。鍵・ロック・削除保護は既定の値 (HSM・ロックなし・保護あり。HSM とロックは顧客と決めてから)。`mcp_allowed_source_ranges` は claude.ai の出口 (`160.79.104.0/21` と `153.61.208.0/20`。[Anthropic の一覧](https://platform.claude.com/docs/en/api/ip-addresses)) と会社の固定の送り元の例 |
 
 例は、値を見比べるためだけに使う。このフォルダに `terraform.tfvars`・`terraform.tfvars.json`・`*.auto.tfvars`・`*.auto.tfvars.json` を置かない。Terraform が自動で読み、入力値のバケットの値を黙って上書きするので、インストーラはそれらがあると止まる。入力値を直す手順は [docs/install/README.md](../../docs/install/README.md#入力値を直す) にある。
