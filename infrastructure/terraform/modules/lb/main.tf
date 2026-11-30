@@ -18,6 +18,11 @@ locals {
 
   # 送り元は origin.ip (LB に直につないだ IP) で見る。X-Forwarded-For は送り手が書けるので見ない
   mcp_source_deny_expr = join(" && ", [for r in var.mcp_allowed_source_ranges : "!inIpRange(origin.ip, '${r}')"])
+
+  # Cloud Armor は matches() の正規表現の ( ) を受けないので、path ごとに比べる
+  mcp_path_deny_expr = format("!(%s)", join(" || ", [
+    for path in ["/mcp", "/.well-known/oauth-protected-resource", "/.well-known/oauth-protected-resource/mcp"] : "request.path == '${path}'"
+  ]))
 }
 
 resource "google_compute_global_address" "this" {
@@ -89,8 +94,7 @@ resource "google_compute_security_policy" "this" {
 
       match {
         expr {
-          # [.] は . そのもの (CEL の文字列の \\ を避ける)
-          expression = "!request.path.matches('^/(mcp|[.]well-known/oauth-protected-resource(/mcp)?)$')"
+          expression = local.mcp_path_deny_expr
         }
       }
     }
