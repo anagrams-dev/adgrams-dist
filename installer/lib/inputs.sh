@@ -1,0 +1,284 @@
+# shellcheck shell=bash
+
+# variables.tf の validation と同じ正規表現 (test/inputs.bats が突き合わせる)
+ADGRAMS_DOMAIN_RE='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$'
+ADGRAMS_CLIENT_ID_RE='^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$'
+ADGRAMS_MEMBER_RE='^(user|group|domain):.+$'
+# variables.tf は [^@\s] と書く。bash の正規表現は角かっこの中の \s を空白と読まないので [:space:] にする
+ADGRAMS_EMAIL_RE='^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
+ADGRAMS_PROJECT_ID_RE='^[a-z][a-z0-9-]{4,28}[a-z0-9]$'
+ADGRAMS_REGION_RE='^[a-z]+-[a-z]+[0-9]+$'
+
+_INPUTS_PROJECT_ID_MSG='project_id は、プロジェクト ID の形 (英小文字で始まり、英小文字・数字・- の 6〜30 文字) にしてください。'
+_INPUTS_REGION_MSG='region は、asia-northeast1 のようなリージョンの名前にしてください。'
+_INPUTS_DOMAIN_MSG='domain は example.com の形 (小文字・末尾のドットなし) にしてください。'
+_INPUTS_CLAUDE_AI_MSG='connector_client_ids.claude_ai は、Google のクライアント ID の形 (数字-文字.apps.googleusercontent.com) にしてください。'
+_INPUTS_CLAUDE_CODE_MSG='connector_client_ids.claude_code は、空か、Google のクライアント ID の形 (数字-文字.apps.googleusercontent.com) にしてください。'
+_INPUTS_EMAIL_MSG='bootstrap_admin_emails の「%s」は、メールの形ではありません。'
+_INPUTS_MEMBER_MSG='iap_accessors の「%s」は、user:・group:・domain: のどれかで始めてください。'
+_INPUTS_CIDR_MSG='mcp_allowed_source_ranges の「%s」は、CIDR (例 160.79.104.0/21) ではありません。'
+_INPUTS_RANGES_COUNT_MSG='mcp_allowed_source_ranges は 1 つ以上 5 つまでにしてください。どこからでも受けるなら 0.0.0.0/0 と書いてください。'
+
+# [a-z] が大文字に合うロケールがあるので、C で照合する
+_inputs_match() {
+  (
+    LC_ALL=C
+    [[ "$1" =~ $2 ]]
+  )
+}
+
+inputs_is_project_id() { _inputs_match "$1" "${ADGRAMS_PROJECT_ID_RE}"; }
+inputs_is_region() { _inputs_match "$1" "${ADGRAMS_REGION_RE}"; }
+inputs_is_domain() { _inputs_match "$1" "${ADGRAMS_DOMAIN_RE}"; }
+inputs_is_client_id() { _inputs_match "$1" "${ADGRAMS_CLIENT_ID_RE}"; }
+inputs_is_email() { _inputs_match "$1" "${ADGRAMS_EMAIL_RE}"; }
+inputs_is_member() { _inputs_match "$1" "${ADGRAMS_MEMBER_RE}"; }
+
+_inputs_is_optional_client_id() { [ -z "$1" ] || inputs_is_client_id "$1"; }
+
+# Terraform は cidrhost で確かめる。IPv6 は形だけを見て、細かい誤りは plan に任せる
+inputs_is_cidr() {
+  local address="${1%/*}" prefix="${1##*/}" octet
+  local -a octets
+  [[ "$1" == */* ]] || return 1
+  _inputs_match "${prefix}" '^[0-9]{1,3}$' || return 1
+  if [[ "${address}" == *:* ]]; then
+    _inputs_match "${address}" '^[0-9a-fA-F:.]+$' && [ "$((10#${prefix}))" -le 128 ]
+    return
+  fi
+  _inputs_match "${address}" '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' || return 1
+  IFS=. read -r -a octets <<<"${address}"
+  for octet in "${octets[@]}"; do
+    [ "$((10#${octet}))" -le 255 ] || return 1
+  done
+  [ "$((10#${prefix}))" -le 32 ]
+}
+
+_inputs_trim() {
+  local value="$1"
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+  printf '%s' "${value}"
+}
+
+_inputs_bucket() {
+  printf '%s-adgrams-inputs' "${PROJECT_ID}"
+}
+
+_inputs_url() {
+  printf 'gs://%s/terraform.tfvars.json' "$(_inputs_bucket)"
+}
+
+# 呼び出し元の変数と名前がぶつからないように、ここの変数は _ で始める
+_inputs_ask() {
+  local _var="$1" _question="$2" _default="$3" _check="$4" _message="$5" _answer
+  while :; do
+    if [ -n "${_default}" ]; then
+      printf '%s [%s]: ' "${_question}" "${_default}" >&2
+    else
+      printf '%s: ' "${_question}" >&2
+    fi
+    IFS= read -r _answer || die "入力が途中で終わりました。もう一度実行してください。"
+    _answer="$(_inputs_trim "${_answer}")"
+    _answer="${_answer:-${_default}}"
+    if "${_check}" "${_answer}"; then
+      printf -v "${_var}" '%s' "${_answer}"
+      return 0
+    fi
+    log_warn "${_message}"
+  done
+}
+
+_inputs_ask_list() {
+  local _var="$1" _question="$2" _check="$3" _item_message="$4" _min="$5" _max="$6" _count_message="$7"
+  local _answer _item _ok _warning
+  local -a _parts _items
+  while :; do
+    printf '%s: ' "${_question}" >&2
+    IFS= read -r _answer || die "入力が途中で終わりました。もう一度実行してください。"
+    _items=()
+    IFS=',' read -r -a _parts <<<"${_answer}"
+    for _item in "${_parts[@]}"; do
+      _item="$(_inputs_trim "${_item}")"
+      if [ -n "${_item}" ]; then _items+=("${_item}"); fi
+    done
+    _ok=1
+    if [ "${#_items[@]}" -lt "${_min}" ] || [ "${#_items[@]}" -gt "${_max}" ]; then
+      log_warn "${_count_message}"
+      _ok=0
+    else
+      for _item in "${_items[@]}"; do
+        if ! "${_check}" "${_item}"; then
+          # shellcheck disable=SC2059 # 文の型はこのファイルの定数。値は引数で渡す
+          printf -v _warning "${_item_message}" "${_item}"
+          log_warn "${_warning}"
+          _ok=0
+        fi
+      done
+    fi
+    if [ "${_ok}" -eq 1 ]; then
+      printf -v "${_var}" '%s' "$(jq -nc '$ARGS.positional' --args "${_items[@]}")"
+      return 0
+    fi
+  done
+}
+
+# jq の path の文字列。無い・null なら空、文字列でなければ、どの形にも合わない印を出す
+_inputs_string() {
+  jq -r "(${2})? | if . == null then \"\" elif type == \"string\" then . else \"(文字列ではありません)\" end" "$1"
+}
+
+_inputs_list_problems() {
+  local file="$1" key="$2" check="$3" item_message="$4" min="${5:-0}" max="${6:-}" count_message="${7:-}" item
+  local -a items
+  if ! jq -e --arg key "${key}" '.[$key] | type == "array" and all(.[]; type == "string")' "${file}" >/dev/null 2>&1; then
+    printf '%s は、文字列の一覧 (JSON の配列) にしてください。\n' "${key}"
+    return 0
+  fi
+  mapfile -t items < <(jq -r --arg key "${key}" '.[$key][]' "${file}")
+  if [ -n "${max}" ] && { [ "${#items[@]}" -lt "${min}" ] || [ "${#items[@]}" -gt "${max}" ]; }; then
+    printf '%s\n' "${count_message}"
+  fi
+  for item in "${items[@]}"; do
+    # shellcheck disable=SC2059 # 文の型はこのファイルの定数。値は引数で渡す
+    "${check}" "${item}" || printf "${item_message}\n" "${item}"
+  done
+}
+
+# 入力値のファイルの、形の違うものを 1 行ずつ出す (無ければ何も出さない)。形は variables.tf の validation に合わせる
+inputs_problems() {
+  local file="$1" value
+  if ! jq -e 'type == "object"' "${file}" >/dev/null 2>&1; then
+    printf '入力値のファイル (%s) を、JSON のオブジェクトとして読めません。\n' "${file}"
+    return 0
+  fi
+  if jq -e '[.. | strings | select(test("[[:cntrl:]]"))] | length > 0' "${file}" >/dev/null; then
+    printf '%s\n' "入力値に、改行などの制御文字が入っています。"
+  fi
+
+  value="$(_inputs_string "${file}" .project_id)"
+  inputs_is_project_id "${value}" || printf '%s\n' "${_INPUTS_PROJECT_ID_MSG}"
+  value="$(_inputs_string "${file}" .region)"
+  inputs_is_region "${value}" || printf '%s\n' "${_INPUTS_REGION_MSG}"
+  value="$(_inputs_string "${file}" .domain)"
+  inputs_is_domain "${value}" || printf '%s\n' "${_INPUTS_DOMAIN_MSG}"
+  value="$(_inputs_string "${file}" .connector_client_ids.claude_ai)"
+  inputs_is_client_id "${value}" || printf '%s\n' "${_INPUTS_CLAUDE_AI_MSG}"
+  value="$(_inputs_string "${file}" .connector_client_ids.claude_code)"
+  _inputs_is_optional_client_id "${value}" || printf '%s\n' "${_INPUTS_CLAUDE_CODE_MSG}"
+
+  # 管理者が入った後は [] に戻す (ONBOARDING の初期設定) ので、空の一覧はよい
+  _inputs_list_problems "${file}" bootstrap_admin_emails inputs_is_email "${_INPUTS_EMAIL_MSG}"
+  _inputs_list_problems "${file}" iap_accessors inputs_is_member "${_INPUTS_MEMBER_MSG}"
+  _inputs_list_problems "${file}" mcp_allowed_source_ranges inputs_is_cidr "${_INPUTS_CIDR_MSG}" 1 5 "${_INPUTS_RANGES_COUNT_MSG}"
+}
+
+inputs_collect() {
+  local file="${WORK_DIR}/terraform.tfvars.json" tmp problems line project
+  mkdir -p "${WORK_DIR}"
+
+  if [ -n "${ADGRAMS_INPUTS_FILE:-}" ]; then
+    tmp="$(mktemp "${file}.XXXXXX")"
+    # images はインストーラが配布物の digest から作るので、入力値には置かない
+    if ! jq 'del(.images)' "${ADGRAMS_INPUTS_FILE}" >"${tmp}" 2>/dev/null; then
+      rm -f "${tmp}"
+      die "ADGRAMS_INPUTS_FILE のファイル (${ADGRAMS_INPUTS_FILE}) を JSON として読めません。"
+    fi
+  else
+    local project_id region domain claude_ai claude_code emails accessors ranges
+    log_info "ADgrams の入力値を聞きます。どれも秘密ではありません。秘密 (コネクタや媒体アプリの secret など) は、ここに入れないでください。"
+    if [ -n "${PROJECT_ID:-}" ]; then
+      project_id="${PROJECT_ID}"
+      log_info "プロジェクト: ${PROJECT_ID} (ほかのプロジェクトに建てるなら、--project=<プロジェクト ID> を付けて実行し直す)"
+    else
+      _inputs_ask project_id "ADgrams を建てるプロジェクトの ID" "" inputs_is_project_id "${_INPUTS_PROJECT_ID_MSG}"
+    fi
+    _inputs_ask region "リージョン" asia-northeast1 inputs_is_region "${_INPUTS_REGION_MSG}"
+    _inputs_ask domain "顧客のドメイン (adgrams.{ドメイン} と mcp.adgrams.{ドメイン} を作る。例 example.com)" "" \
+      inputs_is_domain "${_INPUTS_DOMAIN_MSG}"
+    _inputs_ask claude_ai "claude.ai のコネクタ用の OAuth クライアントの ID" "" inputs_is_client_id "${_INPUTS_CLAUDE_AI_MSG}"
+    _inputs_ask claude_code "Claude Code のコネクタ用の OAuth クライアントの ID (使わないなら空のまま Enter)" "" \
+      _inputs_is_optional_client_id "${_INPUTS_CLAUDE_CODE_MSG}"
+    _inputs_ask_list emails "最初の ADgrams の管理者のメール (複数ならカンマで区切る)" inputs_is_email "${_INPUTS_EMAIL_MSG}" 1 1000 \
+      "最初の ADgrams の管理者のメールを、1 つ以上入れてください。"
+    _inputs_ask_list accessors "IAP を通す人とグループ (user:・group:・domain: で始める。複数ならカンマで区切る)" inputs_is_member \
+      "${_INPUTS_MEMBER_MSG}" 1 1000 "IAP を通す人かグループを、1 つ以上入れてください (いないと、誰も管理画面に入れません)。"
+    log_info "MCP に届いてよい送り元には、claude.ai の出口 (160.79.104.0/21。要確認) と、Claude Code を使う会社の固定の送り元を入れます。"
+    _inputs_ask_list ranges "MCP に届いてよい送り元の CIDR (1〜5 個。カンマで区切る。どこからでも受けるなら 0.0.0.0/0)" inputs_is_cidr \
+      "${_INPUTS_CIDR_MSG}" 1 5 "${_INPUTS_RANGES_COUNT_MSG}"
+
+    tmp="$(mktemp "${file}.XXXXXX")"
+    jq -n \
+      --arg project_id "${project_id}" --arg region "${region}" --arg domain "${domain}" \
+      --arg claude_ai "${claude_ai}" --arg claude_code "${claude_code}" \
+      --argjson emails "${emails}" --argjson accessors "${accessors}" --argjson ranges "${ranges}" \
+      '{
+        project_id: $project_id,
+        region: $region,
+        domain: $domain,
+        connector_client_ids: ({claude_ai: $claude_ai} + (if $claude_code == "" then {} else {claude_code: $claude_code} end)),
+        bootstrap_admin_emails: $emails,
+        iap_accessors: $accessors,
+        mcp_allowed_source_ranges: $ranges
+      }' >"${tmp}"
+  fi
+
+  problems="$(inputs_problems "${tmp}")"
+  if [ -n "${problems}" ]; then
+    rm -f "${tmp}"
+    while IFS= read -r line; do printf ' - %s\n' "${line}" >&2; done <<<"${problems}"
+    die "入力値の形が違います。直してから、もう一度実行してください。"
+  fi
+  # --project か gcloud で決めたプロジェクトを、入力値で黙って替えない
+  project="$(jq -r .project_id "${tmp}")"
+  if [ -n "${PROJECT_ID:-}" ] && [ "${project}" != "${PROJECT_ID}" ]; then
+    rm -f "${tmp}"
+    die "入力値の project_id (${project}) が、いまのプロジェクト (${PROJECT_ID}。--project か gcloud で選んだもの) と違います。どちらかを直してください。"
+  fi
+  mv "${tmp}" "${file}"
+  PROJECT_ID="${PROJECT_ID:-${project}}"
+  log_info "入力値を ${file} に書きました。"
+}
+
+inputs_save() {
+  local file="${WORK_DIR}/terraform.tfvars.json"
+  [ -f "${file}" ] || die "入力値のファイル (${file}) がありません。"
+  [ "$(jq -r .project_id "${file}")" = "${PROJECT_ID:-}" ] ||
+    die "入力値の project_id が、いまのプロジェクト (${PROJECT_ID:-なし}) と違います。"
+  bucket_belongs_to_project "$(_inputs_bucket)" || die "入力値のバケット gs://$(_inputs_bucket) がありません。"
+  run_gcloud storage cp "${file}" "$(_inputs_url)"
+  log_info "入力値を $(_inputs_url) に置きました。"
+}
+
+# _inputs_object_read <オブジェクト> <表示名> <置き先>: 置き先の隣の一時のファイルに読み、その名前を INPUTS_OBJECT_FILE に入れる。バケットかオブジェクトがまだ無いときだけ 1 を返し、ほかの失敗では止まる
+_inputs_object_read() {
+  local label="$2" url error
+  url="gs://$(_inputs_bucket)/$1"
+  bucket_belongs_to_project "$(_inputs_bucket)" || return 1
+  # gcloud storage cat は、無いオブジェクトを 404 ではなく「合うものが無い」と言うので、先に describe で確かめる
+  if ! error="$(run_gcloud storage objects describe "${url}" --format='value(name)' 2>&1 >/dev/null)"; then
+    if [[ "${error}" == *"${url} not found: 404"* ]]; then return 1; fi
+    log_warn "${error}"
+    die "${label} (${url}) を確かめられません。止まります。"
+  fi
+  mkdir -p "${WORK_DIR}"
+  INPUTS_OBJECT_FILE="$(mktemp "$3.XXXXXX")"
+  if ! error="$(run_gcloud storage cat "${url}" 2>&1 >"${INPUTS_OBJECT_FILE}")"; then
+    rm -f "${INPUTS_OBJECT_FILE}"
+    log_warn "${error}"
+    die "${label} (${url}) を読めません。止まります。"
+  fi
+}
+
+# 入力値のバケットから ${WORK_DIR}/terraform.tfvars.json に読む。バケットか入力値がまだ無いときだけ 1 を返し、ほかの失敗では止まる
+inputs_load() {
+  local file="${WORK_DIR}/terraform.tfvars.json"
+  [ -n "${PROJECT_ID:-}" ] || return 1
+  _inputs_object_read terraform.tfvars.json 入力値 "${file}" || return 1
+  if [ "$(jq -r '.project_id? // empty' "${INPUTS_OBJECT_FILE}" 2>/dev/null)" != "${PROJECT_ID}" ]; then
+    rm -f "${INPUTS_OBJECT_FILE}"
+    die "$(_inputs_url) の入力値が、読めないか、プロジェクト ${PROJECT_ID} のものではありません。"
+  fi
+  # 呼ぶ側の if や || の中では errexit が効かないので、置けなかったことを読めなかったことにしない
+  mv "${INPUTS_OBJECT_FILE}" "${file}" || die "入力値を ${file} に置けません。"
+}

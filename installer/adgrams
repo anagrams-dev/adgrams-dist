@@ -1,0 +1,144 @@
+#!/usr/bin/env bash
+# ADgrams のインストーラ。配布物を展開したフォルダで、Cloud Shell から ./installer/adgrams <コマンド> と実行する
+set -euo pipefail
+# plan のファイルには state の値が入るので、作るファイルを本人だけが読めるようにする
+umask 077
+
+# dirname を使わない。PATH が壊れていても、require_cmd の案内まで進めるため
+case "${BASH_SOURCE[0]}" in
+  */*) INSTALLER_DIR="${BASH_SOURCE[0]%/*}" ;;
+  *) INSTALLER_DIR=. ;;
+esac
+INSTALLER_DIR="$(cd "${INSTALLER_DIR}" && pwd)"
+BUNDLE_DIR="$(cd "${INSTALLER_DIR}/.." && pwd)"
+WORK_DIR="${ADGRAMS_WORK_DIR:-${HOME}/.adgrams}"
+PROJECT_ID=""
+export INSTALLER_DIR BUNDLE_DIR WORK_DIR
+
+for lib in "${INSTALLER_DIR}"/lib/*.sh; do
+  # shellcheck source=/dev/null # lib は増えるので、並べずにすべて読む (テストの run_fn と同じ)
+  source "${lib}"
+done
+# shellcheck source=installer/versions.env
+source "${INSTALLER_DIR}/versions.env"
+
+usage() {
+  cat >&2 <<'EOF'
+使い方: adgrams <コマンド> [--project=<プロジェクト ID>]
+
+コマンド:
+  install    建てる。DNS の委任を足した後に、もう一度実行して続きを進める (入れた版と同じ版の配布物だけ)
+  update     この配布物の版に更新する (新しい版の配布物を展開し、その中の installer/adgrams で実行する。版を替えるのは update だけ)
+  uninstall  プロジェクトごと消す (--project が要る。端末で、プロジェクト ID を打ち直して確かめる)
+  diagnose   秘密と業務のデータを除いた診断の情報を、いまのフォルダの adgrams-diagnose-<UTC の時刻>.txt に書き出す
+
+--project を付けないときは、gcloud で選んでいるプロジェクトを使う (uninstall を除く)。
+EOF
+}
+
+cmd_install() {
+  local loaded=0 domain
+  require_cmd gcloud jq curl openssl dig unzip
+  mkdir -p "${WORK_DIR}"
+  if [ -z "${ADGRAMS_INPUTS_FILE:-}" ] && inputs_load; then
+    loaded=1
+    log_info "入力値を gs://${PROJECT_ID}-adgrams-inputs から読みました。"
+  else
+    inputs_collect
+  fi
+  precheck_run
+  log_info "事前チェックを通りました。"
+  version_check_install
+  base_run
+  # バケットは base_run が作る。2 回目 (委任の後) の実行は、ここに置いた入力値を読む
+  if [ "${loaded}" -eq 0 ]; then inputs_save; fi
+  # 委任がまだ見えなければ、ここで exit 0 で止まる
+  dns_run
+  images_run
+  deploy_run
+  deployed_release_save
+  smoke_run
+  domain="$(jq -r '.domain' "${WORK_DIR}/terraform.tfvars.json")"
+  log_info ""
+  log_info "インストールが終わりました。claude.ai・Claude Code のコネクタに入れる MCP の URL: https://mcp.adgrams.${domain}/mcp"
+}
+
+cmd_update() {
+  require_cmd gcloud jq curl openssl unzip
+  mkdir -p "${WORK_DIR}"
+  update_run
+}
+
+cmd_uninstall() {
+  require_cmd gcloud jq
+  mkdir -p "${WORK_DIR}"
+  uninstall_run
+}
+
+cmd_diagnose() {
+  require_cmd gcloud jq
+  mkdir -p "${WORK_DIR}"
+  diagnose_run
+}
+
+main() {
+  local command="${1:-}" project_given=0
+  if [ "$#" -gt 0 ]; then shift; fi
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --project=*) PROJECT_ID="${1#--project=}" ;;
+      --project)
+        [ "$#" -ge 2 ] || die "--project の後にプロジェクト ID を付けてください。"
+        PROJECT_ID="$2"
+        shift
+        ;;
+      *)
+        usage
+        log_info "知らない指定です: $1"
+        exit 2
+        ;;
+    esac
+    # 空の値を、gcloud で選んでいるプロジェクトに読み替えない (思っていないプロジェクトを変えないため)
+    [ -n "${PROJECT_ID}" ] || die "--project の値が空です。--project=<プロジェクト ID> の形で付けてください。"
+    project_given=1
+    shift
+  done
+
+  case "${command}" in
+    install | update | uninstall | diagnose) ;;
+    -h | --help | help)
+      usage
+      return 0
+      ;;
+    "")
+      usage
+      exit 2
+      ;;
+    *)
+      usage
+      log_info "知らないコマンドです: ${command}"
+      exit 2
+      ;;
+  esac
+
+  # 消すプロジェクトは、gcloud で選んでいるものではなく、はっきり指定させる
+  if [ "${command}" = uninstall ] && [ "${project_given}" -eq 0 ]; then
+    die "uninstall では、消すプロジェクトを --project=<プロジェクト ID> で指定してください。"
+  fi
+  if [ -z "${PROJECT_ID}" ] && command -v gcloud >/dev/null 2>&1; then
+    PROJECT_ID="$(gcloud config get-value project 2>/dev/null)" || PROJECT_ID=""
+  fi
+  # バケットの名前 (gs://<プロジェクト ID>-adgrams-…) に入るので、形の違うものを通さない
+  if [ -n "${PROJECT_ID}" ] && ! inputs_is_project_id "${PROJECT_ID}"; then
+    die "プロジェクト ID の形ではありません: ${PROJECT_ID}"
+  fi
+
+  case "${command}" in
+    install) cmd_install ;;
+    update) cmd_update ;;
+    uninstall) cmd_uninstall ;;
+    diagnose) cmd_diagnose ;;
+  esac
+}
+
+main "$@"
