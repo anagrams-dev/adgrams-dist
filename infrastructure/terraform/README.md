@@ -71,4 +71,4 @@ terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=d
 | `examples/test.tfvars.json` | テスト用。既定の形 (`domain` と `mcp_allowed_source_ranges` なし)。`kms_protection_level` が `SOFTWARE`、`audit_bucket_locked` と `deletion_protection` が `false` (`adgrams uninstall` でプロジェクトごと消せる) |
 | `examples/production.tfvars.json` | 本番の形。独自ドメインの形 (`domain` あり)。鍵・ロック・削除保護は既定の値 (HSM・ロックなし・保護あり。HSM とロックは顧客と決めてから)。`mcp_allowed_source_ranges` は claude.ai の出口 (`160.79.104.0/21` と `153.61.208.0/20`。[Anthropic の一覧](https://platform.claude.com/docs/en/api/ip-addresses)) と会社の固定の送り元の例 |
 
-例は、値を見比べるためだけに使う。このフォルダに `terraform.tfvars`・`terraform.tfvars.json`・`*.auto.tfvars`・`*.auto.tfvars.json` を置かない。Terraform が自動で読み、入力値のバケットの値を黙って上書きするので、インストーラはそれらがあると止まる。入力値を直す手順は [docs/install/README.md](../../docs/install/README.md#入力値を直す) にある。
+例は、値を見比べるためだけに使う。このフォルダに `terraform.tfvars`・`terraform.tfvars.json`・`*.auto.tfvars`・`*.auto.tfvars.json` を置かない。Terraform が自動で読み、入力値のバケットの値を黙って上書きするので、インストーラはそれらがあると止まる。入力値を直す手順は [docs/install/troubleshooting.md](../../docs/install/troubleshooting.md#入力値を直す) にある。

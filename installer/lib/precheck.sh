@@ -257,7 +257,7 @@ precheck_run() {
     done
   fi
   if [ "${#PRECHECK_UNREADABLE[@]}" -gt 0 ]; then
-    log_warn "組織ポリシーのうち ${#PRECHECK_UNREADABLE[@]} つ ($(_precheck_join "${PRECHECK_UNREADABLE[@]}")) を読めませんでした。止めずに進めるので、docs/install/README.md#組織ポリシー の表で、影響が無いかを確かめてください。"
+    log_warn "組織ポリシーのうち ${#PRECHECK_UNREADABLE[@]} つ ($(_precheck_join "${PRECHECK_UNREADABLE[@]}")) を読めませんでした。止めずに進めるので、docs/install/troubleshooting.md#組織ポリシー の表で、影響が無いかを確かめてください。"
   fi
   [ "${#PRECHECK_PROBLEMS[@]}" -eq 0 ]
 }
