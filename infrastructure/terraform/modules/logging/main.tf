@@ -48,11 +48,11 @@ locals {
       ])
     }
     "adgrams-admin-granted" = {
-      description    = "管理者の印を付けた (api.admin_change の user.admin_granted)"
+      description    = "管理者になりうる変更 (api.admin_change の change.changes.is_admin.to=true。管理者の印の user.admin_granted、管理者の招待の user.invited・user.invitation_changed、管理者の招待から来た user.registered。オンボーディングを含む)"
       resource_types = local.audit_types
       filter = join("\nAND ", [
         local.admin_filter,
-        "jsonPayload.audit.change.action=\"user.admin_granted\"",
+        "jsonPayload.audit.change.changes.is_admin.to=true",
       ])
     }
     "adgrams-audit-gaps-high" = {

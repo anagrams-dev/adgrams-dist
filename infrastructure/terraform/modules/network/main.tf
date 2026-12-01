@@ -99,15 +99,16 @@ resource "google_compute_network_firewall_policy_rule" "mcp_allow" {
   project         = var.project_id
   firewall_policy = google_compute_network_firewall_policy.egress.name
   rule_name       = "adgrams-mcp-egress-allow"
-  description     = "MCP の外向き: 媒体・Google・API のホストだけ (mcp_egress_fqdns.json)"
+  description     = "MCP の外向き: 媒体・Google・API のホストだけ (mcp_egress_fqdns.json)。restrict_mcp_egress が false のときはすべての宛先"
   priority        = 1000
   direction       = "EGRESS"
   action          = "allow"
   enable_logging  = false
 
   match {
-    src_ip_ranges = [var.subnet_cidrs.mcp]
-    dest_fqdns    = local.mcp_fqdns
+    src_ip_ranges  = [var.subnet_cidrs.mcp]
+    dest_fqdns     = var.restrict_mcp_egress ? local.mcp_fqdns : null
+    dest_ip_ranges = var.restrict_mcp_egress ? null : ["0.0.0.0/0"]
 
     layer4_configs {
       ip_protocol = "tcp"

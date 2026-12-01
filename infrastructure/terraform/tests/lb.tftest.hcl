@@ -1,7 +1,5 @@
 mock_provider "google" {}
 
-mock_provider "google-beta" {}
-
 variables {
   project_id                = "adgrams-test"
   project_number            = "123456789012"
@@ -34,20 +32,49 @@ run "mcp_policy_has_no_regex_capture_groups" {
   }
 }
 
-run "iap_service_agent_is_created_before_frontend_backend" {
+run "mcp_source_rule_exists_when_ranges_given" {
   command = plan
 
   module {
     source = "./modules/lb"
   }
 
-  # IAP を付けるバックエンドサービスだけを target にして、サービス エージェントがその依存として先に作られることを確かめる
-  plan_options {
-    target = [google_compute_backend_service.frontend]
+  assert {
+    condition     = length([for rule in google_compute_security_policy.this["mcp"].rule : rule if rule.priority == 1100]) == 1
+    error_message = "mcp_allowed_source_ranges が 1 つ以上なら、MCP の前に priority 1100 の送り元の規則を作ってください。"
+  }
+}
+
+run "mcp_source_rule_absent_when_ranges_empty" {
+  command = plan
+
+  module {
+    source = "./modules/lb"
+  }
+
+  variables {
+    mcp_allowed_source_ranges = []
   }
 
   assert {
-    condition     = google_project_service_identity.iap.service == "iap.googleapis.com" && google_project_service_identity.iap.project == var.project_id
-    error_message = "IAP を付けるバックエンドサービスより前に、このプロジェクトの IAP のサービス エージェント (iap.googleapis.com) を作ってください。無いと IAP が「The IAP service account is not provisioned」を返します。"
+    condition     = length([for rule in google_compute_security_policy.this["mcp"].rule : rule if rule.priority == 1100]) == 0
+    error_message = "mcp_allowed_source_ranges が空なら、priority 1100 の送り元の規則を作らないでください。"
+  }
+}
+
+run "mcp_source_rule_absent_when_ranges_open" {
+  command = plan
+
+  module {
+    source = "./modules/lb"
+  }
+
+  variables {
+    mcp_allowed_source_ranges = ["0.0.0.0/0"]
+  }
+
+  assert {
+    condition     = length([for rule in google_compute_security_policy.this["mcp"].rule : rule if rule.priority == 1100]) == 0
+    error_message = "0.0.0.0/0 を含むなら、priority 1100 の送り元の規則を作らないでください。"
   }
 }

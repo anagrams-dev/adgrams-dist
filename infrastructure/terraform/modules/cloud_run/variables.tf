@@ -3,6 +3,11 @@ variable "project_id" {
   type        = string
 }
 
+variable "project_number" {
+  description = "プロジェクトの番号 (既定の形の google_iap_settings の名前)"
+  type        = string
+}
+
 variable "region" {
   description = "Cloud Run のサービスの場所"
   type        = string
@@ -44,7 +49,7 @@ variable "subnet_ids" {
 }
 
 variable "app_url" {
-  description = "人向けの URL (https://adgrams.{domain})。APP_URL"
+  description = "人向けの URL (独自ドメインの形は https://adgrams.{domain}、既定の形は Frontend の run.app の URL)。APP_URL"
   type        = string
 }
 
@@ -59,7 +64,7 @@ variable "api_url" {
 }
 
 variable "mcp_base_url" {
-  description = "MCP の URL の基 (https://mcp.adgrams.{domain}。path なし)。MCP_BASE_URL と、Frontend の MCP_URL ({mcp_base_url}/mcp)"
+  description = "MCP の URL の基 (独自ドメインの形は https://mcp.adgrams.{domain}、既定の形は MCP の run.app の URL。path なし)。MCP_BASE_URL と、Frontend の MCP_URL ({mcp_base_url}/mcp)"
   type        = string
 
   validation {
@@ -89,18 +94,17 @@ variable "claude_code_client_id" {
   default     = null
 }
 
-variable "bootstrap_admin_emails" {
-  description = "最初の ADgrams の管理者のメール (BOOTSTRAP_ADMIN_EMAILS。JSON の配列)"
-  type        = list(string)
-}
-
 variable "iap_audience" {
-  description = "IAP の JWT の aud (/projects/{番号}/global/backendServices/{Frontend のバックエンドサービスの generated_id})。IAP_AUDIENCE"
+  description = "IAP の JWT の aud。IAP_AUDIENCE。use_lb = true (独自ドメインの形) は /projects/{番号}/global/backendServices/{Frontend のバックエンドサービスの generated_id}、false (既定の形) は /projects/{番号}/locations/{region}/services/{Frontend のサービスの名前}"
   type        = string
 
+  # 形と合わない aud では、API がすべてのログインの JWT を断る
   validation {
-    condition     = can(regex("^/projects/[0-9]+/global/backendServices/[0-9]+$", var.iap_audience))
-    error_message = "iap_audience は /projects/{数字}/global/backendServices/{数字} の形にしてください。"
+    condition = (var.use_lb
+      ? can(regex("^/projects/[0-9]+/global/backendServices/[0-9]+$", var.iap_audience))
+      : can(regex("^/projects/[0-9]+/locations/[a-z0-9-]+/services/[a-z0-9-]+$", var.iap_audience))
+    )
+    error_message = "iap_audience は、use_lb = true なら /projects/{数字}/global/backendServices/{数字}、false なら /projects/{数字}/locations/{region}/services/{サービスの名前} の形にしてください。"
   }
 }
 
@@ -164,4 +168,32 @@ variable "binary_authorization_policy" {
   description = "Cloud Run に付ける Binary Authorization のポリシー。null なら付けない"
   type        = string
   default     = null
+}
+
+variable "use_lb" {
+  description = "true なら ALB の後ろの形 (MCP と Frontend は LB からだけ受け、IAP は ALB に付く)。false なら run.app で受け、Frontend に Cloud Run の IAP を付ける"
+  type        = bool
+}
+
+variable "iap_accessors" {
+  description = "既定の形で Frontend の IAP を通す人とグループ (group:ops@example.com・user:…)。use_lb = true では使わない"
+  type        = list(string)
+  default     = []
+}
+
+variable "iap_access_levels" {
+  description = "既定の形で IAP を通すときに求めるアクセスレベル (accessPolicies/{p}/accessLevels/{l})。use_lb = true では使わない"
+  type        = list(string)
+  default     = []
+}
+
+variable "iap_reauth_max_age" {
+  description = "既定の形の IAP の再認証を求める間隔 (例 \"3600s\")。null なら付けない。use_lb = true では使わない"
+  type        = string
+  default     = null
+}
+
+variable "iap_service_agent_email" {
+  description = "IAP のサービス エージェントのメール。既定の形で Frontend の roles/run.invoker を付ける"
+  type        = string
 }

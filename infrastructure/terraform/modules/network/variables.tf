@@ -28,3 +28,9 @@ variable "restrict_api_egress" {
   type        = bool
   default     = true
 }
+
+variable "restrict_mcp_egress" {
+  description = "MCP の外向きを FQDN で絞る。false は障害の切り分けのときだけ (持ち出された媒体トークンの宛先を止めない)"
+  type        = bool
+  default     = true
+}

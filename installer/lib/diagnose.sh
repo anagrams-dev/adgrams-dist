@@ -89,7 +89,8 @@ _diagnose_deployed() {
 _diagnose_terraform() {
   # 診断は壊れたときに使うので、権限の反映を長くは待たない
   ADGRAMS_IMPERSONATION_TIMEOUT="${ADGRAMS_IMPERSONATION_TIMEOUT:-30}"
-  tf_init >&2
+  # 診断は手元を変えずに見たままを残すので、IPv6 は止めない (止まれば、その理由が診断に出る)
+  ADGRAMS_IPV6_FIX=0 tf_init >&2
   tf state list
 }
 

@@ -9,7 +9,7 @@ variable "location" {
 }
 
 variable "app_origin" {
-  description = "ブラウザからの PUT を許す送り元 (https://adgrams.{domain})。CORS に使う"
+  description = "ブラウザからの PUT を許す送り元 (画面の URL。独自ドメインの形は https://adgrams.{domain}、既定の形は Frontend の run.app の URL)。CORS に使う"
   type        = string
 }
 

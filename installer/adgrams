@@ -27,7 +27,7 @@ usage() {
 使い方: adgrams <コマンド> [--project=<プロジェクト ID>]
 
 コマンド:
-  install    建てる。DNS の委任を足した後に、もう一度実行して続きを進める (入れた版と同じ版の配布物だけ)
+  install    建てる。独自ドメインの形では、DNS の委任を足した後に、もう一度実行して続きを進める (入れた版と同じ版の配布物だけ)
   update     この配布物の版に更新する (新しい版の配布物を展開し、その中の installer/adgrams で実行する。版を替えるのは update だけ)
   uninstall  プロジェクトごと消す (--project が要る。端末で、プロジェクト ID を打ち直して確かめる)
   diagnose   秘密と業務のデータを除いた診断の情報を、いまのフォルダの adgrams-diagnose-<UTC の時刻>.txt に書き出す
@@ -37,7 +37,7 @@ EOF
 }
 
 cmd_install() {
-  local loaded=0 domain
+  local loaded=0
   require_cmd gcloud jq curl openssl dig unzip
   mkdir -p "${WORK_DIR}"
   if [ -z "${ADGRAMS_INPUTS_FILE:-}" ] && inputs_load; then
@@ -58,9 +58,15 @@ cmd_install() {
   deploy_run
   deployed_release_save
   smoke_run
-  domain="$(jq -r '.domain' "${WORK_DIR}/terraform.tfvars.json")"
   log_info ""
-  log_info "インストールが終わりました。claude.ai・Claude Code のコネクタに入れる MCP の URL: https://mcp.adgrams.${domain}/mcp"
+  local app_url mcp_url
+  app_url="$(_smoke_output app_url)"
+  mcp_url="$(_smoke_output mcp_url)"
+  log_info "インストールが終わりました。"
+  log_info "  画面の URL: ${app_url}"
+  log_info "  claude.ai・Claude Code のコネクタに入れる MCP の URL: ${mcp_url}"
+  # 開くまでの間は、IAP を通る社員の誰でも先に管理者を決められる
+  log_info "画面の URL をすぐに開いて、最初の管理者を決めてください (オンボーディング)。"
 }
 
 cmd_update() {

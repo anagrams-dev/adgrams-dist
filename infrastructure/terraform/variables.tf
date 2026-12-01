@@ -10,12 +10,13 @@ variable "region" {
 }
 
 variable "domain" {
-  description = "顧客のドメイン (例 example.com)。adgrams.{domain} と mcp.adgrams.{domain} を作る"
+  description = "独自ドメインの形にするときの顧客のドメイン (例 example.com)。adgrams.{domain} と mcp.adgrams.{domain} と ALB を作る。null なら ALB と DNS を作らず、run.app の URL で受ける"
   type        = string
+  default     = null
 
   validation {
-    condition     = can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$", var.domain))
-    error_message = "domain は example.com の形 (小文字・末尾のドットなし) にしてください。"
+    condition     = var.domain == null || can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$", coalesce(var.domain, "x")))
+    error_message = "domain は null か、example.com の形 (小文字・末尾のドットなし) にしてください。"
   }
 }
 
@@ -31,16 +32,6 @@ variable "connector_client_ids" {
   validation {
     condition     = var.connector_client_ids.claude_code == null || can(regex("^[0-9]+-[a-z0-9]+\\.apps\\.googleusercontent\\.com$", coalesce(var.connector_client_ids.claude_code, "x")))
     error_message = "connector_client_ids.claude_code は null か、Google のクライアント ID の形にしてください。"
-  }
-}
-
-variable "bootstrap_admin_emails" {
-  description = "最初の ADgrams の管理者のメール。active な管理者が 0 人のときだけ使われる。最初の管理者が入ったら [] にする"
-  type        = list(string)
-
-  validation {
-    condition     = alltrue([for e in var.bootstrap_admin_emails : can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", e))])
-    error_message = "bootstrap_admin_emails の値は、どれもメールの形にしてください (空の一覧はよい)。"
   }
 }
 
@@ -138,22 +129,29 @@ variable "kms_protection_level" {
 }
 
 variable "mcp_allowed_source_ranges" {
-  description = "MCP に届いてよい送り元の CIDR。1 つ以上 5 つまで。どこからでも受けるなら [\"0.0.0.0/0\"] をはっきり書く (既定なし)"
+  description = "MCP に届いてよい送り元の CIDR。5 つまで。空なら絞らない (既定)。ALB の Cloud Armor で絞るので、domain が要る"
   type        = list(string)
+  default     = []
 
   validation {
-    condition     = length(var.mcp_allowed_source_ranges) >= 1 && length(var.mcp_allowed_source_ranges) <= 5
-    error_message = "mcp_allowed_source_ranges は 1 つ以上 5 つまでにしてください。どこからでも受けるなら [\"0.0.0.0/0\"] と書いてください。"
+    condition     = length(var.mcp_allowed_source_ranges) <= 5
+    error_message = "mcp_allowed_source_ranges は 5 つまでにしてください。空なら送り元で絞りません。"
   }
 
   validation {
     condition     = alltrue([for r in var.mcp_allowed_source_ranges : can(cidrhost(r, 0))])
     error_message = "mcp_allowed_source_ranges の値は、どれも CIDR (例 160.79.104.0/21) にしてください。"
   }
+
+  # ALB が無いと絞れないのに、絞ったつもりになるのを止める
+  validation {
+    condition     = length(var.mcp_allowed_source_ranges) == 0 || var.domain != null
+    error_message = "mcp_allowed_source_ranges で送り元を絞るには、domain が要ります (ALB の Cloud Armor で絞るため)。"
+  }
 }
 
 variable "mcp_ip_rate_limit_per_minute" {
-  description = "Cloud Armor の、送り元の IP ごとの粗い上限 (1 分あたり。MCP と Frontend の両方に付ける)"
+  description = "Cloud Armor の、送り元の IP ごとの粗い上限 (1 分あたり。MCP と Frontend の両方に付ける)。Cloud Armor は ALB に付くので、domain のときだけ効く"
   type        = number
   default     = 1200
 
@@ -211,6 +209,12 @@ variable "partner_solution_label" {
     condition     = var.partner_solution_label == null || can(regex("^[a-z0-9_-]{1,63}$", coalesce(var.partner_solution_label, "x")))
     error_message = "partner_solution_label は、小文字・数字・_・- の 63 文字までにしてください。"
   }
+}
+
+variable "restrict_mcp_egress" {
+  description = "MCP の外向きを FQDN で絞る。false は障害の切り分けのときだけ (外すと、持ち出された媒体トークンの宛先を止めない)"
+  type        = bool
+  default     = true
 }
 
 variable "restrict_api_egress" {

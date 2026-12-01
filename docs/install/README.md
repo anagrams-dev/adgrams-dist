@@ -3,12 +3,12 @@
 自社の Google Cloud に ADgrams を建てる手順。**上から順に、1 つずつ実行する。** 止まったら [困ったとき](#困ったとき) を見る。
 
 > [!IMPORTANT]
-> 署名を確かめる公開鍵とフィンガープリントは、**手順書のサイトと契約の書類に載ったものだけ**を使う。メールやチャットで届いたものは使わない。[2.2](#22-配布物を取って確かめる) は、zip の中のこの文書ではなく、手順書のサイトの文書を見て行う。
+> [2.2](#22-配布物を取って確かめる) のブロックは、**手順書のサイトの文書から写す** (サイトができるまでは、アナグラムから契約の書類などで受け取った 2 つのブロックを使う)。zip や配布用リポジトリの中のこの文書からは写さない (コマンドごと書き換えられると、見比べが効かない)。出たフィンガープリントを、毎回**契約の書類**と見比べる。メールやチャットで届いたものは使わない。
 
 | 順 | すること | 待ち時間 |
 |---|---|---|
 | 1 | [事前の準備](#1-事前の準備) | 媒体アプリの審査 |
-| 2 | [構築](#2-構築) | DNS の反映 (数分〜数時間)・証明書 (最大 1 時間ほど) |
+| 2 | [構築](#2-構築) | (独自ドメインのときだけ) DNS の反映 (数分〜数時間)・証明書 (最大 1 時間ほど) |
 | 3 | [初期設定](#3-初期設定) | |
 | 4 | [本番のセキュリティの点検](#4-本番のセキュリティの点検) | |
 | 5 | [利用開始](#5-利用開始) | |
@@ -19,19 +19,18 @@
 
 | 決めること | 例 | 注意 |
 |---|---|---|
-| ドメイン | `example.com` | `adgrams.example.com` (画面) と `mcp.adgrams.example.com` (MCP) ができる。**後から変えられない** |
+| ドメイン (任意) | `example.com` | 入れないと、画面と MCP は Cloud Run の run.app の URL で受ける (既定の形。NS・証明書の手順は要らない)。入れると、`adgrams.example.com` (画面) と `mcp.adgrams.example.com` (MCP) ができる (独自ドメインの形)。IP を絞る決まりがある・独自ドメインが要る・組織ポリシーで Cloud Run を外に出せない、のどれかのときだけ入れる。後から変えると URL が変わる ([形を後から変えるとき](#形を後から変えるとき)) |
 | リージョン | `asia-northeast1` | 東京 (`asia-northeast1`) か大阪 (`asia-northeast2`) だけ。**後から変えられない** |
 | プロジェクト ID | `adgrams-prod-1234` | ADgrams だけを置く、新しいプロジェクト。**作るまで社外に出さない** |
-| 最初の ADgrams の管理者のメール | `admin@example.com` | |
-| 画面に入れる人とグループ | `group:adgrams-users@example.com,user:admin@example.com` | 最初の管理者も入れる |
-| MCP に届いてよい送り元 (1〜5 個) | `160.79.104.0/21,153.61.208.0/20,203.0.113.10/32` | claude.ai の出口の 2 つ ([Anthropic の一覧](https://platform.claude.com/docs/en/api/ip-addresses)) と、会社の固定の IP。本番で `0.0.0.0/0` は使わない |
+| ADgrams を使う会社のドメイン | `example.com` | 運用者の Google アカウントのドメイン。社員なら誰でも画面の入口まで来られ、使えるのは ADgrams の管理者が `/admin/users` で足した人だけ ([3](#3-初期設定))。個人のドメイン (`gmail.com` など) は入れられない |
+| MCP に届いてよい送り元 (任意。0〜5 個) | `160.79.104.0/21,153.61.208.0/20,203.0.113.10/32` | **ドメインを入れたときだけ**聞かれる。claude.ai の出口の 2 つ ([Anthropic の一覧](https://platform.claude.com/docs/en/api/ip-addresses)) と、会社の固定の IP。空にすると絞らない (既定の形は絞れない) |
 
 途中で、次の人に頼む。先に声をかけておく。
 
 | 頼む人 | 頼むこと | いつ |
 |---|---|---|
 | アナグラム | 配布用レジストリの読み取り ([1.2](#12-アナグラムに読み取りを頼む)) | いますぐ |
-| 親のドメインの DNS を持つ人 | NS レコードの追加 ([2.6](#26-ns-レコードを足す)) | 構築の日 |
+| 親のドメインの DNS を持つ人 | NS レコードの追加 ([2.6](#26-ns-レコードを足す))。独自ドメインのときだけ | 構築の日 |
 | 組織の管理者 | 組織ポリシーの例外 (事前チェックで止まったときだけ) | 構築の日 |
 | Google Workspace の管理者 | OAuth クライアントを信頼済みにする ([4](#4-本番のセキュリティの点検)) | 構築の後 |
 | claude.ai の組織のオーナー | コネクタの追加 ([5](#5-利用開始)) | 構築の後 |
@@ -48,8 +47,13 @@
 | 媒体 | すること | リダイレクト URI |
 |---|---|---|
 | Google 広告 | developer token を申請する | ([2.4](#24-oauth-クライアントを作る) で作る) |
-| Meta | Meta App を作る。運用者をテスターにして Standard Access で始める。「App Secret を要する」(Require App Secret) を有効にする | `https://adgrams.<ドメイン>/connections/meta/callback` |
-| Yahoo!広告 | API を申請する | `https://adgrams.<ドメイン>/connections/yahoo/callback` |
+| Meta | Meta App を作る。運用者をテスターにして Standard Access で始める。「App Secret を要する」(Require App Secret) を有効にする | `<画面の URL>/connections/meta/callback` |
+| Yahoo!広告 | API を申請する | `<画面の URL>/connections/yahoo/callback` |
+
+`<画面の URL>` は、インストーラの最後の出力 (か `terraform output app_url`) の画面の URL。形で変わる。
+
+ - 既定の形: `https://adgrams-frontend-<プロジェクト番号>.<リージョン>.run.app` (例 `https://adgrams-frontend-123456789012.asia-northeast1.run.app`)。番号は [2.3](#23-プロジェクトを作る) の後に `gcloud projects describe "${PROJECT_ID}" --format='value(projectNumber)'` で分かる
+ - 独自ドメインの形: `https://adgrams.<ドメイン>` (例 `https://adgrams.example.com`)
 
 ## 2. 構築
 
@@ -72,52 +76,44 @@ source ~/adgrams.env
 
 ### 2.2 配布物を取って確かめる
 
-**1. 取る**
+**1. 取って、フィンガープリントを出す**
+
+公開鍵は、下のブロックに入っている。前に置いた公開鍵 (`~/adgrams-bundles/release-signing-key.pub.pem`) があれば、それを使う。
 
 ```bash
 mkdir -p ~/adgrams-bundles && cd ~/adgrams-bundles &&
+  { [ -e release-signing-key.pub.pem ] || cat >release-signing-key.pub.pem <<'EOF'
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8TuuCA0eUGi6/lB+mWa5xT7J/rgl
+82+hC4If5R3NHVpCgZ87HJ/rqgzkWZqQk3cEVCakZUE4mh94xKDXtm23DA==
+-----END PUBLIC KEY-----
+EOF
+  } &&
   curl -fsSLO "https://github.com/${DIST_REPOSITORY}/releases/download/${VERSION}/adgrams-${VERSION}.zip" &&
-  curl -fsSLO "https://github.com/${DIST_REPOSITORY}/releases/download/${VERSION}/adgrams-${VERSION}.zip.sig"
+  curl -fsSLO "https://github.com/${DIST_REPOSITORY}/releases/download/${VERSION}/adgrams-${VERSION}.zip.sig" &&
+  openssl pkey -pubin -in release-signing-key.pub.pem -noout &&
+  openssl pkey -pubin -in release-signing-key.pub.pem -outform DER | openssl dgst -sha256
 ```
 
- - GitHub につながらないときは、アナグラムから同じ 2 つのファイルをもらい、Cloud Shell の「アップロード」で上げてから `~/adgrams-bundles` に移す
+ - GitHub につながらないときは、アナグラムから zip と `.sig` をもらい、Cloud Shell の「アップロード」で上げて `~/adgrams-bundles` に移し、このブロックの `curl` の 2 行を消して貼る
+ - アナグラムから鍵を替えたと契約の書類で知らされたときと、`Could not read` などが出てフィンガープリントが出ない (前の公開鍵のファイルが空か壊れている) ときは、前の公開鍵を消して (`rm ~/adgrams-bundles/release-signing-key.pub.pem`) から貼り直す
  - 「Open in Cloud Shell」のボタンや `git clone` では取らない
 
-**2. 公開鍵を置く**
+**2. フィンガープリントを見比べる**
 
-```bash
-nano ~/adgrams-bundles/release-signing-key.pub.pem
-```
-
- - 手順書のサイトの公開鍵 (`-----BEGIN PUBLIC KEY-----` から `-----END PUBLIC KEY-----` まで) を貼る
- - 保存は Ctrl+O → Enter、閉じるのは Ctrl+X
-
-**3. フィンガープリントを見比べる**
-
-```bash
-cd ~/adgrams-bundles
-openssl pkey -pubin -in release-signing-key.pub.pem -outform DER | openssl dgst -sha256
-```
-
- - **同じ**: 出た行の `=` の後ろが、契約の書類のフィンガープリントと同じなら、次へ
+ - **同じ**: 最後に出た行の `=` の後ろが、契約の書類のフィンガープリントと同じなら、次へ
  - **違う**: ここで止めて、アナグラムに知らせる
 
-**4. zip の署名を確かめる**
+**3. 署名を確かめて、展開する**
 
 ```bash
-openssl dgst -sha256 -verify release-signing-key.pub.pem -signature adgrams-${VERSION}.zip.sig adgrams-${VERSION}.zip
+cd ~/adgrams-bundles &&
+  openssl dgst -sha256 -verify release-signing-key.pub.pem -signature adgrams-${VERSION}.zip.sig adgrams-${VERSION}.zip &&
+  rm -rf adgrams-${VERSION} && unzip -q adgrams-${VERSION}.zip && cd adgrams-${VERSION}
 ```
 
- - **`Verified OK`**: 次へ
- - **それ以外**: 展開しない。zip を消して、アナグラムに知らせる
-
-**5. 展開する**
-
-```bash
-cd ~/adgrams-bundles && rm -rf adgrams-${VERSION} && unzip -q adgrams-${VERSION}.zip && cd adgrams-${VERSION}
-```
-
- - この後のコマンドは、すべてこのフォルダ (`~/adgrams-bundles/adgrams-<版>`) で実行する
+ - **`Verified OK`**: 展開したフォルダ (`~/adgrams-bundles/adgrams-<版>`) に入っている。この後のコマンドは、すべてこのフォルダで実行する
+ - **それ以外** (`Verification failure` など): 展開していない。zip を消して、アナグラムに知らせる
  - 同じ版をやり直すと、前に展開したフォルダは消える。[診断](#診断) のファイルがあれば、先に手元に落とす
 
 ### 2.3 プロジェクトを作る
@@ -152,13 +148,15 @@ gcloud projects create "${PROJECT_ID}" --organization=<組織 ID> &&
 |---|---|---|---|
 | コネクタ用 (claude.ai) | ウェブ アプリケーション | 「Use this client for an AI-powered agent」を選ぶ (要確認)。リダイレクト URI は claude.ai のもの (要確認) | ID は [2.5](#25-1-回目の-install) で入れる。secret は claude.ai の組織のオーナーにだけ渡す |
 | コネクタ用 (Claude Code、任意) | デスクトップ アプリ (要確認) | | ID は [2.5](#25-1-回目の-install) で入れる |
-| 媒体連携用 (Google 広告・GTM・GA4・Drive) | ウェブ アプリケーション | リダイレクト URI `https://adgrams.<ドメイン>/connections/google/callback` | ID と secret は [3](#3-初期設定) で管理画面に入れる |
+| 媒体連携用 (Google 広告・GTM・GA4・Drive) | ウェブ アプリケーション | リダイレクト URI `<画面の URL>/connections/google/callback` ([1.3](#13-媒体アプリを申請する) の `<画面の URL>`。install の最後の出力で分かってから足してもよい) | ID と secret は [3](#3-初期設定) で管理画面に入れる |
 
  - secret は、インストーラ・チャット・チケットに貼らない
 
 ### 2.5 1 回目の install
 
 Cloud Shell を開き直したときは、先に [Cloud Shell が切れた](#cloud-shell-が切れた) のコマンドを貼る。
+
+テストの環境なら、既定の形は、この install の `yes` の前に [テストの環境で建てるとき](#テストの環境で建てるとき) を行う (既定の形は、この 1 回で Firestore と KMS まで建てる)。
 
 ```bash
 ./installer/adgrams install --project="${PROJECT_ID}"
@@ -169,18 +167,20 @@ Cloud Shell を開き直したときは、先に [Cloud Shell が切れた](#clo
 | 聞かれること | 入れるもの |
 |---|---|
 | リージョン | 何も打たずに Enter で `asia-northeast1` |
-| 顧客のドメイン | `example.com` の形 |
+| 顧客のドメイン (任意) | 既定の形 (run.app の URL) なら、何も打たずに Enter。独自ドメインの形なら `example.com` の形 |
 | claude.ai のコネクタ用の OAuth クライアントの ID | `….apps.googleusercontent.com` |
 | Claude Code のコネクタ用の OAuth クライアントの ID | 使わないなら、何も打たずに Enter |
-| 最初の ADgrams の管理者のメール | 複数ならカンマで区切る |
-| IAP を通す人とグループ | `group:…,user:…` の形 |
-| MCP に届いてよい送り元の CIDR | カンマで区切る |
+| ADgrams を使う会社のドメイン | `example.com` の形。複数ならカンマで区切る。実行した人のアカウントのドメインなら、何も打たずに Enter。人やグループを直に入れるなら `user:`・`group:` で始める |
+| MCP に届いてよい送り元の CIDR (ドメインを入れたときだけ) | カンマで区切る。絞らないなら、何も打たずに Enter |
 
- - **ドメインとリージョンは、後から変えられない。** Enter の前に見直す
- - **できたら**: NS レコードが出て止まる。**これは正常。** 出た NS を控えて、次へ
+ - **リージョンは、後から変えられない。** ドメインは後から変えられるが、URL が変わる ([形を後から変えるとき](#形を後から変えるとき))。Enter の前に見直す
+ - **既定の形 (ドメインを入れない)**: 1 回の install で終わる。NS も証明書の待ちも無い。変更の一覧と要約が出て、`yes` を求められる ([2.7](#27-2-回目の-install) と同じ確かめ方)。終わると画面の URL と MCP の URL が出る。[2.6](#26-ns-レコードを足す) と [2.7](#27-2-回目の-install) は飛ばして、すぐに [3](#3-初期設定) の 1 へ (最初の管理者を決める)
+ - **独自ドメインの形**: NS レコードが出て止まる。**これは正常。** 出た NS を控えて、[2.6](#26-ns-レコードを足す) へ
  - **止まったら**: 出た文を [インストーラが止まった](#インストーラが止まった) で探す。直して実行し直すと、また聞かれることがある
 
 ### 2.6 NS レコードを足す
+
+**独自ドメインのときだけ。** 既定の形は飛ばす。
 
 1. 親のドメインの DNS を持つ人に、出た NS レコードを**すべて**、名前 `adgrams.<ドメイン>`・種類 NS で足してもらう
 2. 反映を確かめる (数分〜数時間かかる)
@@ -193,7 +193,9 @@ dig @8.8.8.8 +short NS adgrams.<ドメイン>
 
 ### 2.7 2 回目の install
 
-テストの環境なら、先に [テストの環境で建てるとき](#テストの環境で建てるとき) を行う。
+**独自ドメインのときだけ。** 既定の形は [2.5](#25-1-回目の-install) で終わっている。
+
+テストの環境なら、先に [テストの環境で建てるとき](#テストの環境で建てるとき) を行う (独自ドメインの形)。
 
 ```bash
 ./installer/adgrams install --project="${PROJECT_ID}"
@@ -205,18 +207,19 @@ dig @8.8.8.8 +short NS adgrams.<ドメイン>
    - 要約に「作り直すもの・消すもの」が**無い**: `yes` と打つ
    - **ある**: 打たずに止め、アナグラムに知らせる
  - 終わるまで、最大 1 時間ほどかかる (証明書の待ち)
- - **できたら**: MCP の URL (`https://mcp.adgrams.<ドメイン>/mcp`) が出る。403 の話が出たら [MCP の動作確認が 403 になった](#mcp-の動作確認が-403-になった)
- - 最後に、ブラウザで `https://adgrams.<ドメイン>/` を開く。Google でログインして ADgrams のホームが出れば、構築は終わり
+ - **できたら**: 画面の URL と MCP の URL (`https://mcp.adgrams.<ドメイン>/mcp`) が出る。送り元を絞ったときに 403 の話が出たら [MCP の動作確認が 403 になった](#mcp-の動作確認が-403-になった)
+ - 最後に、ブラウザで画面の URL (`https://adgrams.<ドメイン>/`) を開く。Google でログインしてオンボーディングが出れば、構築は終わり。そのまま [3](#3-初期設定) の 1 で最初の管理者を決める
 
 ## 3. 初期設定
 
-1. 最初の管理者が `https://adgrams.<ドメイン>/` を開く。これで管理者になる
-2. クラウド管理者が、[入力値を直す](#入力値を直す) で `bootstrap_admin_emails` を `[]` にする
-3. ADgrams の管理者が、管理画面で媒体アプリの client id・client secret・developer token を入れる
+1. install が終わったら**すぐに**、画面の URL (インストーラの最後の出力。`terraform output app_url` でも分かる) を開き、オンボーディングで最初の ADgrams の管理者を決める。開いた人のメールが入っているので、管理者にする人のメール (1〜10 個) にして送る。開くのはクラウド管理者でなくてもよい (管理者にする人に URL を渡して、すぐ開いてもらう)。決めるまでは、社員の誰でも先に決められるので、間を空けない
+2. ADgrams の管理者が、管理画面で媒体アプリの client id・client secret・developer token を入れる
+3. ADgrams の管理者が、`/admin/users` で運用者のメールとロール (管理者・利用者) を入れて足し、画面の URL を伝える (ADgrams はメールを送らない)。足された人が画面を開くと、利用者になる
 4. ADgrams の管理者が、運用者に案件とロールを割り当てる
 
- - 運用者を画面に入れる・外すのは、`iap_accessors` を [入力値を直す](#入力値を直す) で直す
- - すぐに止めたい人は、ADgrams の管理者が管理画面で止める (グループから外しただけでは、MCP は最後に画面を開いてから `IAP_REVERIFY_DAYS` (既定 30 日。要確認) のあいだ使える)
+ - 人を足す・止める・消すのは、ADgrams の管理者が `/admin/users` で行う。クラウド管理者が Cloud Shell で入力値を直す必要は無い
+ - 足されていない社員は「ADgrams を使う許可がありません」で止まり、MCP も使えない
+ - 管理者が全員いなくなったときと、オンボーディングで入れたメールを誤ったときは、クラウド管理者が Firestore を直して戻す ([ONBOARDING](../ONBOARDING.md#3-初期設定) の 5)
 
 ## 4. 本番のセキュリティの点検
 
@@ -224,9 +227,11 @@ dig @8.8.8.8 +short NS adgrams.<ドメイン>
 
  - [ ] `audit_bucket_locked` を `true` にした。**戻せない**ので、先に `audit_retention_days` (既定 400 日) を決める
  - [ ] `kms_protection_level` が `HSM` (既定) のまま
- - [ ] `mcp_allowed_source_ranges` に `0.0.0.0/0` が無い
+ - [ ] MCP の守りを確かめた。既定の形は、送り元を絞れない (Google のアクセストークンの確かめと 1 人ごとのレート制限で守る)。独自ドメインの形で送り元を絞るなら、`mcp_allowed_source_ranges` が空 (`[]`。絞らない) や `0.0.0.0/0` になっていない
+ - [ ] `restrict_mcp_egress`・`restrict_api_egress` が `true` (既定) のまま。障害の切り分けで `false` にしたなら戻した (理由は [ONBOARDING](../ONBOARDING.md#4-本番のセキュリティの点検))
  - [ ] `binary_authorization_policy` を入れていない (今回は使わない)
- - [ ] `bootstrap_admin_emails` が `[]`
+ - [ ] オンボーディングで決めた管理者が、決めるはずの人だった (監査ログの `user.registered`・`user.invited` の `actor.via: onboarding`)。違えば、[3](#3-初期設定) の終わりのとおり戻す
+ - [ ] `iap_accessors` が会社のドメイン (か、決めた人とグループ) だけ
  - [ ] `alert_notification_channels` (`projects/<p>/notificationChannels/<id>`) を入れた。入れないなら、理由を記録した
  - [ ] `cloud_run_max_instances` (既定 10) が、規模と費用の上限に合う
  - [ ] install・update を実行した人から、なりすましの権限を外した (下のコマンド)
@@ -249,17 +254,27 @@ gcloud iam service-accounts remove-iam-policy-binding "adgrams-deployer@${PROJEC
 
 ## 5. 利用開始
 
- - **claude.ai**: 組織のオーナーが、カスタムコネクタに `https://mcp.adgrams.<ドメイン>/mcp` を足し、コネクタ用 (claude.ai) のクライアントの ID と secret を入れる (要確認)。スコープは `openid email` だけにする (媒体のスコープを入れない)
+ - **claude.ai**: 組織のオーナーが、カスタムコネクタに MCP の URL を足し、コネクタ用 (claude.ai) のクライアントの ID と secret を入れる (要確認)。スコープは `openid email` だけにする (媒体のスコープを入れない)
  - **運用者**: ADgrams の画面を一度開いてから、claude.ai でコネクタの「接続」を押し、Google でログインする
  - **Claude Code**: 運用者が `claude mcp add --transport http` で同じ URL を足し、Claude Code 用のクライアント ID を渡す (形は要確認)
+ - MCP の URL は、インストーラの最後の出力 (か `terraform output mcp_url`) から取る。形で変わる
+   - 既定の形: `https://adgrams-mcp-<プロジェクト番号>.<リージョン>.run.app/mcp` (例 `https://adgrams-mcp-123456789012.asia-northeast1.run.app/mcp`)
+   - 独自ドメインの形: `https://mcp.adgrams.<ドメイン>/mcp` (例 `https://mcp.adgrams.example.com/mcp`)
  - MCP の URL とクライアント ID は、ADgrams のホームにも出る
+
+### 形を後から変えるとき
+
+既定の形と独自ドメインの形は、後から変えられる ([2 つの形](../design/infrastructure.md#2-つの形))。独自ドメインから既定へは、DNS のゾーンの `prevent_destroy` が止めるので、手で外す。画面と MCP の URL が変わるので、媒体アプリ (Google・Meta・Yahoo) の redirect URI と、claude.ai・Claude Code のコネクタの MCP の URL を、新しい URL (インストーラの最後の出力) で登録し直す。直さないと、媒体の連携は `redirect_uri_mismatch` で、コネクタは古い URL で失敗する。
+
+ - 既定から独自ドメインへ: [入力値を直す](#入力値を直す) で `domain` を足し、`install` を実行する。NS の委任のところで止まるので、[2.6](#26-ns-レコードを足す)・[2.7](#27-2-回目の-install) を行う。そのあと、上のとおり redirect URI とコネクタを登録し直す
+ - 独自ドメインから既定へ戻すと、Cloud Armor (IP ごとの上限・WAF の記録・path の絞り込み) と送り元の制限 (`mcp_allowed_source_ranges`) が無くなる ([脅威モデル](../design/threat-model.md))
 
 ## 更新
 
 アナグラムから新しい版を知らされたら行う。
 
 1. `nano ~/adgrams.env` で `VERSION` を新しい版にして、`source ~/adgrams.env`
-2. [2.2](#22-配布物を取って確かめる) を同じように行う (公開鍵は、前に置いたものをそのまま使う)
+2. [2.2](#22-配布物を取って確かめる) を同じように行う (前に置いた公開鍵を使う。フィンガープリントも毎回見比べる)
 3. 新しい版のフォルダで実行する
 
 ```bash
@@ -294,19 +309,22 @@ gcloud iam service-accounts remove-iam-policy-binding "adgrams-deployer@${PROJEC
 | 組織ポリシー … | 組織の管理者に [組織ポリシー](#組織ポリシー) の表を見せ、このプロジェクトの例外を頼む |
 | バケット … は、プロジェクト … のものではありません | 同じ名前のバケットを、ほかの人が先に作っている。別のプロジェクト ID で [2.3](#23-プロジェクトを作る) からやり直す |
 | バケット … の持ち主を確かめられません | 上に出た gcloud のエラー (権限・ネットワーク) を直す |
-| NS を問い合わせられませんでした (dig が失敗しました) | Cloud Shell から `8.8.8.8` に DNS で届くかを確かめる |
+| NS を問い合わせられませんでした (dig が失敗しました。独自ドメインのときだけ) | Cloud Shell から `8.8.8.8` に DNS で届くかを確かめる |
 | adgrams-deployer になりすませません | 権限の反映を待っている。数分待つ |
 | 配布用のレジストリから … のイメージを読めません | アナグラムに読み取りを頼む ([1.2](#12-アナグラムに読み取りを頼む)) |
 | … のイメージの署名を、配布物の公開鍵で確かめられません | 続けない。[診断](#診断) のファイルを付けて、アナグラムに知らせる |
-| IPv6 で Google の API (logging.googleapis.com) につながりません | Cloud Shell で `sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1` を実行してから、実行し直す。Cloud Shell を開き直すと元に戻るので、また出たら同じことをする |
+| IPv6 で Google の API (logging.googleapis.com) につながらず、インストーラが IPv6 を止められませんでした | インストーラは Cloud Shell では IPv6 を自分で止めて進む。Cloud Shell の外で実行したときと、`sudo` が無い・パスワードを求める・設定が効かないとき、[診断](#診断) (手元を変えないので止めない) では止まる。`sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1` を実行してから、実行し直す |
+| Google の API (logging.googleapis.com) に、IPv4 でも IPv6 でもつながりません | Cloud Shell のネットワークを確かめる。Cloud Shell を開き直してから ([Cloud Shell が切れた](#cloud-shell-が切れた))、実行し直す |
 | plan を作れません・apply が失敗しました | 上に出た Terraform のエラーを直す |
-| 証明書が効きません | [2.6](#26-ns-レコードを足す) の `dig` と、`gcloud certificate-manager certificates list --project="${PROJECT_ID}"` の状態を見る |
+| 証明書が効きません (独自ドメインのときだけ) | [2.6](#26-ns-レコードを足す) の `dig` と、`gcloud certificate-manager certificates list --project="${PROJECT_ID}"` の状態を見る |
 | この配布物の版 (…) は、…に入れた版 (…) より古いので、install しません | 最後に install・update した版のフォルダで実行し直す。戻すなら [前の版に戻す](#前の版に戻す) |
 | この配布物の版 (…) は、…に入れた版 (…) より新しいので、install しません | 版を上げるのは [更新](#更新) の update |
 | 入れた版の記録 (…) が無いのに、adgrams-… が、この配布物 (…) とは別のイメージ (…) で動いています | そのフォルダで update を実行し、求められた版を打つ |
 | Cloud Run のサービス adgrams-… があるかを確かめられません・Cloud Run の API が有効かを確かめられません | 上に出た gcloud のエラー (権限・ネットワーク) を直す |
 | 入れた版の記録 (…) の版 (…) を読めません | 続けない。[診断](#診断) のファイルを付けて、アナグラムに知らせる |
 | Error acquiring the state lock | [state のロックを外す](#state-のロックを外す) |
+| Terraform の出力 … を読めません | `terraform output` が空か、https の URL でない。plan・apply が最後まで通ったかを確かめ、上に出た Terraform のエラーを直してから実行し直す |
+| 動作確認が通りません (「送り元を絞っていない形では返らない答えです」を含む) | 既定の形と、送り元を絞っていない独自ドメインの形では、PRM と MCP が HTTP 403 を返さない。403 は Cloud Run の ingress や組織ポリシーなど、ADgrams の外の止め方が疑わしいので、[組織ポリシー](#組織ポリシー) と Cloud Run のログを見る。直したら実行し直す |
 | Terraform のフォルダに、Terraform が自動で読む入力値のファイルがあります | 配布物の `infrastructure/terraform` に置いた `terraform.tfvars` などを消す |
 
 ### Cloud Shell が切れた
@@ -319,17 +337,17 @@ source ~/adgrams.env && cd ~/adgrams-bundles/adgrams-${VERSION}
 
 ### MCP の動作確認が 403 になった
 
-Cloud Shell の IP が `mcp_allowed_source_ranges` に無いと、こうなる。インストーラは止まらずに終わる。`mcp_allowed_source_ranges` に入れた IP の端末 (会社の端末など) で、次を実行する。
+独自ドメインの形で、送り元 (`mcp_allowed_source_ranges`) を絞ったときだけの話。Cloud Shell の IP がそこに無いと、こうなる。インストーラは止まらずに終わる。`mcp_allowed_source_ranges` に入れた IP の端末 (会社の端末など) で、次を実行する。既定の形と、送り元を絞っていない独自ドメインの形では、この 403 は出ない。
 
 ```bash
-DOMAIN=<ドメイン>
-curl -sS "https://mcp.adgrams.${DOMAIN}/.well-known/oauth-protected-resource/mcp"
-curl -sS -o /dev/null -D - -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"adgrams-installer","version":"1"}}}' "https://mcp.adgrams.${DOMAIN}/mcp"
+MCP_BASE=<MCP の URL の /mcp より前。独自ドメインの形は https://mcp.adgrams.<ドメイン>、既定の形は https://adgrams-mcp-<プロジェクト番号>.<リージョン>.run.app>
+curl -sS "${MCP_BASE}/.well-known/oauth-protected-resource/mcp"
+curl -sS -o /dev/null -D - -X POST -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' --data '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"adgrams-installer","version":"1"}}}' "${MCP_BASE}/mcp"
 ```
 
  - 1 つ目: JSON の `authorization_servers` に `https://accounts.google.com` がある (末尾の `/` はあってもなくてもよい)
  - 2 つ目: 状態が 401 で、`www-authenticate` の頭がある
- - 2 つ目が 200 などの 2xx なら、MCP の認証が効いていない。**すぐに** `mcp_allowed_source_ranges` を絞るか MCP を止めて、アナグラムに知らせる
+ - 2 つ目が 200 などの 2xx なら、MCP の認証が効いていない。**すぐに** MCP を止め (独自ドメインの形なら `mcp_allowed_source_ranges` も絞り)、アナグラムに知らせる
 
 ### state のロックを外す
 
@@ -379,13 +397,15 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 
 #### 後から変えられないもの
 
+`domain` は、この表に無い。形を変える手順は [形を後から変えるとき](#形を後から変えるとき)。
+
 変えると、事前チェック・plan・apply のどこかで止まる (plan では「Instance cannot be destroyed」と出る)。誤ったまま作ったら、[アンインストール](#アンインストール) して、別のプロジェクト ID で建て直すしかない。
 
 | 入力値 | いつから変えられないか |
 |---|---|
 | `project_id` | はじめから |
-| `domain`・`region` | 1 回目の install の後 |
-| `firestore_location`・`firestore_cmek`・`kms_protection_level` | 2 回目の install の後 (その前なら直せる) |
+| `region` | 1 回目の install の後 |
+| `firestore_location`・`firestore_cmek`・`kms_protection_level` | 独自ドメインの形: 2 回目の install の後 (その前なら直せる)。既定の形: 1 回目の install で `yes` を打った後 (その前なら直せる) |
 | `audit_bucket_locked` | `true` にした後 |
 
 ### 組織ポリシー
@@ -394,20 +414,20 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 
 | 制約 | 要ること |
 |---|---|
-| `run.managed.requireInvokerIam` | 効いていないこと (ADgrams は Cloud Run の呼び出しの IAM を外し、LB の後ろに置く) |
-| `run.allowedIngress` | `internal` と `internal-and-cloud-load-balancing` が許されていること |
+| `run.managed.requireInvokerIam` | 効いていないこと (ADgrams は Cloud Run の呼び出しの IAM を外す。既定の形では MCP を run.app で公開し、独自ドメインの形では LB の後ろに置く) |
+| `run.allowedIngress` | 既定の形: `internal` と `all`。独自ドメイン: `internal` と `internal-and-cloud-load-balancing`。既定の形で `all` が許されていなければ、入力値に独自ドメインを入れて ALB の形で建てる |
 | `run.allowedVPCEgress` | `all-traffic` が許されていること |
 | `run.allowedBinaryAuthorizationPolicies` | Binary Authorization のポリシーを付けないサービスが許されていること |
 | `gcp.resourceLocations` | リージョン (と Firestore の場所) が許されていること |
 | `gcp.restrictNonCmekServices` | Cloud Storage・Cloud Logging・Artifact Registry・Cloud Run・Firestore に CMEK を求めないこと (Firestore は、入力値の `firestore_cmek` を `true` にすれば CMEK にできる) |
-| `compute.restrictLoadBalancerCreationForTypes` | `GLOBAL_EXTERNAL_MANAGED_HTTP_HTTPS` が許されていること |
-| `iam.allowedPolicyMemberDomains` | 注意だけを出す。IAP を通す人とグループが、許されたドメインのものであること |
+| `compute.restrictLoadBalancerCreationForTypes` | 独自ドメインの形のとき、`GLOBAL_EXTERNAL_MANAGED_HTTP_HTTPS` が許されていること |
+| `iam.allowedPolicyMemberDomains` | 注意だけを出す。会社のドメイン (`iap_accessors`) が、許されたドメインのものであること |
 
 ### テストの環境で建てるとき
 
- - [2.7](#27-2-回目の-install) の前に、[入力値を直す](#入力値を直す) で `"kms_protection_level": "SOFTWARE"` と `"deletion_protection": false` を足す ([test.tfvars.json](../../infrastructure/terraform/examples/test.tfvars.json) と同じ)
+ - 独自ドメインの形: [2.7](#27-2-回目の-install) の前に、既定の形: [2.5](#25-1-回目の-install) の変更の一覧が出た後、`yes` を打たずに止めて、[入力値を直す](#入力値を直す) で `"kms_protection_level": "SOFTWARE"` と `"deletion_protection": false` を足す ([test.tfvars.json](../../infrastructure/terraform/examples/test.tfvars.json) と同じ)。既定の形は、足したら install を実行し直す (入力値はもう保存されている)。`yes` を打つと HSM と削除保護で建ち、`kms_protection_level` は後から変えられない
  - `audit_bucket_locked` は `false` (既定) のままにする
- - 本物の広告アカウントを使うなら、テストでも `mcp_allowed_source_ranges` を絞る
+ - 本物の広告アカウントを使うなら、テストでも独自ドメインの形にして `mcp_allowed_source_ranges` を絞る (既定の形は絞れない)
  - 終わったら、[アンインストール](#アンインストール) でプロジェクトごと消す
 
 ### 診断
@@ -436,9 +456,9 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
  - 30 日ほどは `gcloud projects undelete "${PROJECT_ID}"` で戻せる。同じプロジェクト ID は、もう使えない
  - 監査ログのバケットをロックしていたときは、保持の期間が過ぎるまでバケットが残ることがある (要確認)
 
-プロジェクトの外に残るものを、手で戻す (1〜5 はインストーラも一覧を出す)。
+プロジェクトの外に残るものを、手で戻す (1〜5 のうち当てはまるものは、インストーラも一覧を出す。1 は独自ドメインのときだけ)。
 
-1. 親の DNS に足した、`adgrams.<ドメイン>` の NS レコード
+1. (独自ドメインのときだけ) 親の DNS に足した、`adgrams.<ドメイン>` の NS レコード
 2. Google の OAuth クライアント (このプロジェクトの外で作ったものだけ)
 3. claude.ai のコネクタと、Claude Code に足した MCP の設定
 4. 配布用レジストリの読み取り (アナグラムに外してもらう)
@@ -449,8 +469,9 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 ## 信頼のしくみ
 
  - 信頼の起点は、zip の署名の 1 つだけ。アナグラムが Cloud KMS の鍵 (HSM) で署名する。git のタグには署名しない
- - 公開鍵とフィンガープリントは、zip とは別の経路 (手順書のサイトと契約の書類) で渡す。この文書は zip の中にも入るので、zip が差し替えられると、この文書も差し替わる
- - 公開鍵は版ごとには変わらない。替えるときも、アナグラムは手順書のサイトと契約の書類でだけ知らせる
+ - 公開鍵は手順書 ([2.2](#22-配布物を取って確かめる) のコマンド) に埋めて手順書のサイトで渡し、フィンガープリントは契約の書類で渡す。どちらも zip とは別の経路。この文書は zip と配布用リポジトリにも入るが、そこから 2.2 を写さない (zip が差し替えられると、この文書もコマンドごと差し替わる)
+ - 一度確かめて置いた公開鍵は、更新でもそのまま使う (手順書の公開鍵で上書きしない)
+ - 公開鍵は版ごとには変わらない。替えるときも、アナグラムは契約の書類で新しいフィンガープリントを知らせる
  - zip の中には、同じ鍵の公開鍵 (`release-signing-key.pub.pem`) と、3 つのイメージ (api・mcp・frontend) の digest (`release.json`) が入っている。確かめた zip の中のものは、zip と一緒に信頼できる
  - インストーラには zip を確かめさせない。インストーラも zip の中にあるため
  - イメージは、同じ KMS の鍵で cosign が署名している。公開の Sigstore のサービス (Rekor・タイムスタンプ・TUF) は使わないので、インストーラは透明性ログを見ずに (`--insecure-ignore-tlog=true`)、配布物の公開鍵だけで確かめる
@@ -466,16 +487,16 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 2. 版の確かめ: 配布物の版を、入力値のバケットの `deployed-release.json` (最後に install・update した版の記録) と比べ、同じ版のときだけ進む。記録が無いときは Cloud Run のサービスを読み、無ければ新しく建て、この配布物のイメージで動いていれば続きとして進み、別のイメージなら止まる
 3. 土台: API を有効にし、`<プロジェクト ID>-adgrams-tfstate` と `<プロジェクト ID>-adgrams-inputs` のバケット、サービスアカウント `adgrams-deployer` (Terraform を実行する。今は `roles/owner`。要確認) と `adgrams-updater` (イメージを替える。`roles/run.developer`) を作る。実行した人に `adgrams-deployer` のなりすまし (`roles/iam.serviceAccountTokenCreator`) を付け、通るまで最大 10 分ほど待つ
 4. 入力値を `terraform.tfvars.json` にして、入力値のバケットに置く (土台の後。2 回目からはここから読む。秘密は入れない)
-5. DNS のゾーンと Artifact Registry だけを作り (`terraform apply -target`)、NS を出して止まる
+5. ドメインを入れたときは、DNS のゾーンと Artifact Registry だけを作り (`terraform apply -target`)、NS を出して止まる。入れないときは、Artifact Registry だけを作り、止まらずに 2 回目の内容へ続く
 
-2 回目の install:
+2 回目の install (既定の形は、1 回目の続きとして同じ実行で行う):
 
-1. 委任を `8.8.8.8` に聞いて確かめる
+1. (独自ドメインのときだけ) 委任を `8.8.8.8` に聞いて確かめる
 2. 3 つのイメージの署名を確かめ、digest のまま `<リージョン>-docker.pkg.dev/<プロジェクト ID>/adgrams` に複製し、複製した先でも確かめる。署名ごと先にあるものは飛ばす
 3. `adgrams-deployer` として plan を出し (変わる値もそのまま出る)、要約の後に `yes` と打ったときだけ apply する
 4. `adgrams-updater` に、実行用のサービスアカウントの `roles/iam.serviceAccountUser` と、レジストリへの書き込みを付ける
 5. 配布物の `release.json` を `deployed-release.json` に置く
-6. 動作確認: 証明書を待ち、MCP の Protected Resource Metadata が `https://accounts.google.com` を返すことと、トークンの無い `/mcp` が 401 を返すことを確かめる
+6. 動作確認: (独自ドメインのときだけ証明書を待ち、)Terraform の出力 `app_url`・`mcp_url` の URL で、MCP の Protected Resource Metadata が `https://accounts.google.com` を返すことと、トークンの無い `/mcp` が 401 を返すことを確かめる。終わりに、画面の URL と MCP の URL を出す
 
 update:
 
@@ -512,6 +533,7 @@ update:
  - apply の途中で Cloud Shell が切れて残った state のロックを、[state のロックを外す](#state-のロックを外す) の `force-unlock` で、本物の Cloud Storage の backend から外せるか
  - `adgrams-deployer` に要るロール (本物の plan から並べ、`roles/owner` から絞る)
  - Google Auth Platform の画面の名前と流れ ([2.4](#24-oauth-クライアントを作る))
+ - 既定の形で、`adgrams update` が `adgrams-updater` (`roles/run.developer`) として、IAP を付けた Frontend のイメージを `gcloud run services update --image` で替えられるか
 
 リリース (アナグラムの側。アナグラムの配布の手順書に書く):
 

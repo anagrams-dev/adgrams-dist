@@ -34,6 +34,7 @@ module "network" {
   region              = var.region
   subnet_cidrs        = var.subnet_cidrs
   api_host            = local.api_host
+  restrict_mcp_egress = var.restrict_mcp_egress
   restrict_api_egress = var.restrict_api_egress
 
   depends_on = [module.project_services]
@@ -101,6 +102,7 @@ module "artifact_registry" {
 
 module "lb" {
   source = "./modules/lb"
+  count  = local.use_lb ? 1 : 0
 
   project_id                = var.project_id
   project_number            = local.project_number
@@ -115,16 +117,23 @@ module "lb" {
   mcp_allowed_source_ranges = var.mcp_allowed_source_ranges
   ip_rate_limit_per_minute  = var.mcp_ip_rate_limit_per_minute
 
-  depends_on = [module.project_services]
+  depends_on = [module.project_services, google_project_service_identity.iap]
 }
 
 module "cloud_run" {
   source = "./modules/cloud_run"
 
-  project_id    = var.project_id
-  region        = var.region
-  service_names = local.service_names
-  images        = var.images
+  project_id     = var.project_id
+  project_number = local.project_number
+  region         = var.region
+  service_names  = local.service_names
+  images         = var.images
+  use_lb         = local.use_lb
+
+  iap_accessors           = var.iap_accessors
+  iap_access_levels       = var.iap_access_levels
+  iap_reauth_max_age      = var.iap_reauth_max_age
+  iap_service_agent_email = google_project_service_identity.iap.email
 
   service_account_emails = {
     api      = google_service_account.api.email
@@ -149,7 +158,6 @@ module "cloud_run" {
   connector_client_ids          = local.connector_client_ids
   claude_ai_client_id           = var.connector_client_ids.claude_ai
   claude_code_client_id         = var.connector_client_ids.claude_code
-  bootstrap_admin_emails        = var.bootstrap_admin_emails
   iap_audience                  = local.iap_audience
   firestore_database            = module.firestore.database_name
   kms_key_media_tokens          = module.kms.media_tokens_key_id
@@ -163,17 +171,19 @@ module "cloud_run" {
   deletion_protection         = var.deletion_protection
   binary_authorization_policy = var.binary_authorization_policy
 
-  depends_on = [module.project_services]
+  # 既定の形の Frontend は Cloud Run の IAP を使い、サービス エージェントが無いと IAP が断る
+  depends_on = [module.project_services, google_project_service_identity.iap]
 }
 
 module "dns" {
   source = "./modules/dns"
+  count  = local.use_lb ? 1 : 0
 
   project_id                = var.project_id
   app_host                  = local.app_host
   mcp_host                  = local.mcp_host
-  lb_ip_address             = module.lb.ip_address
-  dns_authorization_records = module.lb.dns_authorization_records
+  lb_ip_address             = module.lb[0].ip_address
+  dns_authorization_records = module.lb[0].dns_authorization_records
 
   depends_on = [module.project_services]
 }

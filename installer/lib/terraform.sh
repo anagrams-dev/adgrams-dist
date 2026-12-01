@@ -51,16 +51,31 @@ tf() {
 # Cloud Shell は IPv6 が有効なのに IPv6 で外へつながらないことがあり、そのとき Terraform は Google の API に IPv6 でつなごうとして失敗する
 tf_check_ipv6() {
   local switch="${ADGRAMS_DISABLE_IPV6_FILE:-/proc/sys/net/ipv6/conf/all/disable_ipv6}"
-  local command='sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1'
+  local url=https://logging.googleapis.com/
+  local -a settings=(net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1)
   # IPv6 の無いカーネルと、IPv6 を止めた後は、Terraform も IPv4 でつなぐ
   [ -e "${switch}" ] || return 0
   [ "$(cat "${switch}" 2>/dev/null)" != 1 ] || return 0
-  if curl -6 -sS -o /dev/null --connect-timeout 10 --max-time 30 https://logging.googleapis.com/ 2>/dev/null; then
+  if curl -6 -sS -o /dev/null --connect-timeout 10 --max-time 30 "${url}" 2>/dev/null; then
     return 0
   fi
-  log_info "IPv6 を止めるコマンド (Cloud Shell を開き直すと元に戻ります):"
-  log_info "  ${command}"
-  die "IPv6 で Google の API (logging.googleapis.com) につながりません。このままでは Terraform が IPv6 でつなごうとして失敗するので、上のコマンドで IPv6 を止めてから、もう一度実行してください。"
+  if ! curl -4 -sS -o /dev/null --connect-timeout 10 --max-time 30 "${url}" 2>/dev/null; then
+    die "Google の API (logging.googleapis.com) に、IPv4 でも IPv6 でもつながりません。ネットワークを確かめて (Cloud Shell なら開き直して)、もう一度実行してください。"
+  fi
+  # Cloud Shell の外 (GCE の VM など) では、機械の IPv6 を勝手に止めない
+  if [ "${CLOUD_SHELL:-}" = true ] && [ "${ADGRAMS_IPV6_FIX:-1}" = 1 ]; then
+    log_info "IPv6 で Google の API (logging.googleapis.com) につながらないので、この Cloud Shell の IPv6 を止めます (開き直すと元に戻ります)。"
+    # -n: パスワードを求められたら、待たずに失敗させる。止まったかは sysctl の終了コードでなく切り替えで見る (一部だけ効いても止まっている)
+    if command -v sudo >/dev/null 2>&1; then
+      sudo -n sysctl -w "${settings[@]}" >/dev/null || true
+    fi
+    if [ "$(cat "${switch}" 2>/dev/null)" = 1 ]; then
+      return 0
+    fi
+  fi
+  log_info "IPv6 を止めるコマンド (Cloud Shell なら、開き直すと元に戻ります):"
+  log_info "  sudo sysctl -w ${settings[*]}"
+  die "IPv6 で Google の API (logging.googleapis.com) につながらず、インストーラが IPv6 を止められませんでした。このままでは Terraform が IPv6 でつなごうとして失敗するので、上のコマンドで IPv6 を止めてから、もう一度実行してください。"
 }
 
 tf_wait_impersonation() {

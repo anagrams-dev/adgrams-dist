@@ -4,20 +4,23 @@
 ADGRAMS_DOMAIN_RE='^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$'
 ADGRAMS_CLIENT_ID_RE='^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$'
 ADGRAMS_MEMBER_RE='^(user|group|domain):.+$'
-# variables.tf は [^@\s] と書く。bash の正規表現は角かっこの中の \s を空白と読まないので [:space:] にする
-ADGRAMS_EMAIL_RE='^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'
 ADGRAMS_PROJECT_ID_RE='^[a-z][a-z0-9-]{4,28}[a-z0-9]$'
 ADGRAMS_REGION_RE='^[a-z]+-[a-z]+[0-9]+$'
+# domain: で通すと、そのドメインの Google アカウントの誰でも画面の入口に来られる
+ADGRAMS_PERSONAL_DOMAINS=(gmail.com googlemail.com)
 
 _INPUTS_PROJECT_ID_MSG='project_id は、プロジェクト ID の形 (英小文字で始まり、英小文字・数字・- の 6〜30 文字) にしてください。'
 _INPUTS_REGION_MSG='region は、asia-northeast1 のようなリージョンの名前にしてください。'
-_INPUTS_DOMAIN_MSG='domain は example.com の形 (小文字・末尾のドットなし) にしてください。'
+_INPUTS_DOMAIN_MSG='domain は null か、example.com の形 (小文字・末尾のドットなし) にしてください。'
+_INPUTS_DOMAIN_ASK_MSG='ドメインは example.com の形 (小文字・末尾のドットなし) にするか、使わないなら空のまま Enter してください。'
 _INPUTS_CLAUDE_AI_MSG='connector_client_ids.claude_ai は、Google のクライアント ID の形 (数字-文字.apps.googleusercontent.com) にしてください。'
 _INPUTS_CLAUDE_CODE_MSG='connector_client_ids.claude_code は、空か、Google のクライアント ID の形 (数字-文字.apps.googleusercontent.com) にしてください。'
-_INPUTS_EMAIL_MSG='bootstrap_admin_emails の「%s」は、メールの形ではありません。'
 _INPUTS_MEMBER_MSG='iap_accessors の「%s」は、user:・group:・domain: のどれかで始めてください。'
+_INPUTS_PERSONAL_MSG='iap_accessors の「%s」は個人のドメインです。会社のドメインにするか、人やグループを user:・group: で入れてください。'
+_INPUTS_ACCESSOR_ASK_MSG='「%s」は、会社のドメイン (example.com の形。gmail.com などの個人のドメインは入れられません) か、user:・group:・domain: で始まる値にしてください。'
 _INPUTS_CIDR_MSG='mcp_allowed_source_ranges の「%s」は、CIDR (例 160.79.104.0/21) ではありません。'
-_INPUTS_RANGES_COUNT_MSG='mcp_allowed_source_ranges は 1 つ以上 5 つまでにしてください。どこからでも受けるなら 0.0.0.0/0 と書いてください。'
+_INPUTS_RANGES_COUNT_MSG='mcp_allowed_source_ranges は 5 つまでにしてください。空なら送り元で絞りません。'
+_INPUTS_RANGES_NEED_DOMAIN_MSG='mcp_allowed_source_ranges で送り元を絞るには、domain が要ります (ALB の Cloud Armor で絞るため)。'
 
 # [a-z] が大文字に合うロケールがあるので、C で照合する
 _inputs_match() {
@@ -31,10 +34,42 @@ inputs_is_project_id() { _inputs_match "$1" "${ADGRAMS_PROJECT_ID_RE}"; }
 inputs_is_region() { _inputs_match "$1" "${ADGRAMS_REGION_RE}"; }
 inputs_is_domain() { _inputs_match "$1" "${ADGRAMS_DOMAIN_RE}"; }
 inputs_is_client_id() { _inputs_match "$1" "${ADGRAMS_CLIENT_ID_RE}"; }
-inputs_is_email() { _inputs_match "$1" "${ADGRAMS_EMAIL_RE}"; }
 inputs_is_member() { _inputs_match "$1" "${ADGRAMS_MEMBER_RE}"; }
 
+inputs_is_personal_domain() {
+  local domain personal
+  domain="$(printf '%s' "${1#domain:}" | tr '[:upper:]' '[:lower:]')"
+  for personal in "${ADGRAMS_PERSONAL_DOMAINS[@]}"; do
+    [ "${domain}" != "${personal}" ] || return 0
+  done
+  return 1
+}
+
+_inputs_is_allowed_member() { inputs_is_member "$1" && { [[ "$1" != domain:* ]] || ! inputs_is_personal_domain "$1"; }; }
+
+# 会社のドメインの問いの答え。ドメインだけなら domain: を付けて入れる
+_inputs_is_accessor_answer() {
+  if [[ "$1" == *:* ]]; then
+    _inputs_is_allowed_member "$1"
+  else
+    inputs_is_domain "$1" && ! inputs_is_personal_domain "$1"
+  fi
+}
+
+# 実行している人のアカウントのドメイン。サービス アカウントと個人のドメインなら空にする
+_inputs_runner_domain() {
+  local account domain
+  account="$(gcloud config get-value account 2>/dev/null)" || account=""
+  [[ "${account}" == *@* ]] || return 0
+  domain="$(printf '%s' "${account##*@}" | tr '[:upper:]' '[:lower:]')"
+  if [[ "${domain}" == *.gserviceaccount.com ]] || inputs_is_personal_domain "${domain}" || ! inputs_is_domain "${domain}"; then
+    return 0
+  fi
+  printf '%s' "${domain}"
+}
+
 _inputs_is_optional_client_id() { [ -z "$1" ] || inputs_is_client_id "$1"; }
+_inputs_is_optional_domain() { [ -z "$1" ] || inputs_is_domain "$1"; }
 
 # Terraform は cidrhost で確かめる。IPv6 は形だけを見て、細かい誤りは plan に任せる
 inputs_is_cidr() {
@@ -90,12 +125,17 @@ _inputs_ask() {
 }
 
 _inputs_ask_list() {
-  local _var="$1" _question="$2" _check="$3" _item_message="$4" _min="$5" _max="$6" _count_message="$7"
+  local _var="$1" _question="$2" _check="$3" _item_message="$4" _min="$5" _max="$6" _count_message="$7" _default="${8:-}"
   local _answer _item _ok _warning
   local -a _parts _items
   while :; do
-    printf '%s: ' "${_question}" >&2
+    if [ -n "${_default}" ]; then
+      printf '%s [%s]: ' "${_question}" "${_default}" >&2
+    else
+      printf '%s: ' "${_question}" >&2
+    fi
     IFS= read -r _answer || die "入力が途中で終わりました。もう一度実行してください。"
+    if [ -z "$(_inputs_trim "${_answer}")" ]; then _answer="${_default}"; fi
     _items=()
     IFS=',' read -r -a _parts <<<"${_answer}"
     for _item in "${_parts[@]}"; do
@@ -147,7 +187,7 @@ _inputs_list_problems() {
 
 # 入力値のファイルの、形の違うものを 1 行ずつ出す (無ければ何も出さない)。形は variables.tf の validation に合わせる
 inputs_problems() {
-  local file="$1" value
+  local file="$1" value has_domain
   if ! jq -e 'type == "object"' "${file}" >/dev/null 2>&1; then
     printf '入力値のファイル (%s) を、JSON のオブジェクトとして読めません。\n' "${file}"
     return 0
@@ -160,17 +200,32 @@ inputs_problems() {
   inputs_is_project_id "${value}" || printf '%s\n' "${_INPUTS_PROJECT_ID_MSG}"
   value="$(_inputs_string "${file}" .region)"
   inputs_is_region "${value}" || printf '%s\n' "${_INPUTS_REGION_MSG}"
-  value="$(_inputs_string "${file}" .domain)"
-  inputs_is_domain "${value}" || printf '%s\n' "${_INPUTS_DOMAIN_MSG}"
+  has_domain=0
+  if ! jq -e '(.domain // null) == null' "${file}" >/dev/null 2>&1; then
+    has_domain=1
+    value="$(_inputs_string "${file}" .domain)"
+    inputs_is_domain "${value}" || printf '%s\n' "${_INPUTS_DOMAIN_MSG}"
+  fi
   value="$(_inputs_string "${file}" .connector_client_ids.claude_ai)"
   inputs_is_client_id "${value}" || printf '%s\n' "${_INPUTS_CLAUDE_AI_MSG}"
   value="$(_inputs_string "${file}" .connector_client_ids.claude_code)"
   _inputs_is_optional_client_id "${value}" || printf '%s\n' "${_INPUTS_CLAUDE_CODE_MSG}"
 
-  # 管理者が入った後は [] に戻す (ONBOARDING の初期設定) ので、空の一覧はよい
-  _inputs_list_problems "${file}" bootstrap_admin_emails inputs_is_email "${_INPUTS_EMAIL_MSG}"
   _inputs_list_problems "${file}" iap_accessors inputs_is_member "${_INPUTS_MEMBER_MSG}"
-  _inputs_list_problems "${file}" mcp_allowed_source_ranges inputs_is_cidr "${_INPUTS_CIDR_MSG}" 1 5 "${_INPUTS_RANGES_COUNT_MSG}"
+  if jq -e '.iap_accessors | type == "array" and all(.[]; type == "string")' "${file}" >/dev/null 2>&1; then
+    local accessor
+    while IFS= read -r accessor; do
+      # shellcheck disable=SC2059 # 文の型はこのファイルの定数。値は引数で渡す
+      if [[ "${accessor}" == domain:* ]] && inputs_is_personal_domain "${accessor}"; then printf "${_INPUTS_PERSONAL_MSG}\n" "${accessor}"; fi
+    done < <(jq -r '.iap_accessors[]' "${file}")
+  fi
+  # 無いときは Terraform の既定の [] になる
+  if jq -e 'has("mcp_allowed_source_ranges")' "${file}" >/dev/null 2>&1; then
+    _inputs_list_problems "${file}" mcp_allowed_source_ranges inputs_is_cidr "${_INPUTS_CIDR_MSG}" 0 5 "${_INPUTS_RANGES_COUNT_MSG}"
+    if [ "${has_domain}" -eq 0 ] && jq -e '.mcp_allowed_source_ranges | type == "array" and length > 0' "${file}" >/dev/null 2>&1; then
+      printf '%s\n' "${_INPUTS_RANGES_NEED_DOMAIN_MSG}"
+    fi
+  fi
 }
 
 inputs_collect() {
@@ -179,13 +234,13 @@ inputs_collect() {
 
   if [ -n "${ADGRAMS_INPUTS_FILE:-}" ]; then
     tmp="$(mktemp "${file}.XXXXXX")"
-    # images はインストーラが配布物の digest から作るので、入力値には置かない
-    if ! jq 'del(.images)' "${ADGRAMS_INPUTS_FILE}" >"${tmp}" 2>/dev/null; then
+    # images はインストーラが配布物の digest から作るので、入力値には置かない。bootstrap_admin_emails は前の版の入力値に残っていることがある
+    if ! jq 'del(.images, .bootstrap_admin_emails)' "${ADGRAMS_INPUTS_FILE}" >"${tmp}" 2>/dev/null; then
       rm -f "${tmp}"
       die "ADGRAMS_INPUTS_FILE のファイル (${ADGRAMS_INPUTS_FILE}) を JSON として読めません。"
     fi
   else
-    local project_id region domain claude_ai claude_code emails accessors ranges
+    local project_id region domain claude_ai claude_code accessors ranges runner_domain
     log_info "ADgrams の入力値を聞きます。どれも秘密ではありません。秘密 (コネクタや媒体アプリの secret など) は、ここに入れないでください。"
     if [ -n "${PROJECT_ID:-}" ]; then
       project_id="${PROJECT_ID}"
@@ -194,30 +249,33 @@ inputs_collect() {
       _inputs_ask project_id "ADgrams を建てるプロジェクトの ID" "" inputs_is_project_id "${_INPUTS_PROJECT_ID_MSG}"
     fi
     _inputs_ask region "リージョン" asia-northeast1 inputs_is_region "${_INPUTS_REGION_MSG}"
-    _inputs_ask domain "顧客のドメイン (adgrams.{ドメイン} と mcp.adgrams.{ドメイン} を作る。例 example.com)" "" \
-      inputs_is_domain "${_INPUTS_DOMAIN_MSG}"
+    _inputs_ask domain "独自ドメイン (adgrams.{ドメイン} と mcp.adgrams.{ドメイン} を作る。例 example.com。使わないなら空のまま Enter)" "" \
+      _inputs_is_optional_domain "${_INPUTS_DOMAIN_ASK_MSG}"
     _inputs_ask claude_ai "claude.ai のコネクタ用の OAuth クライアントの ID" "" inputs_is_client_id "${_INPUTS_CLAUDE_AI_MSG}"
     _inputs_ask claude_code "Claude Code のコネクタ用の OAuth クライアントの ID (使わないなら空のまま Enter)" "" \
       _inputs_is_optional_client_id "${_INPUTS_CLAUDE_CODE_MSG}"
-    _inputs_ask_list emails "最初の ADgrams の管理者のメール (複数ならカンマで区切る)" inputs_is_email "${_INPUTS_EMAIL_MSG}" 1 1000 \
-      "最初の ADgrams の管理者のメールを、1 つ以上入れてください。"
-    _inputs_ask_list accessors "IAP を通す人とグループ (user:・group:・domain: で始める。複数ならカンマで区切る)" inputs_is_member \
-      "${_INPUTS_MEMBER_MSG}" 1 1000 "IAP を通す人かグループを、1 つ以上入れてください (いないと、誰も管理画面に入れません)。"
-    log_info "MCP に届いてよい送り元には、claude.ai の出口 (160.79.104.0/21 と 153.61.208.0/20) と、Claude Code を使う会社の固定の送り元を入れます。"
-    _inputs_ask_list ranges "MCP に届いてよい送り元の CIDR (1〜5 個。カンマで区切る。どこからでも受けるなら 0.0.0.0/0)" inputs_is_cidr \
-      "${_INPUTS_CIDR_MSG}" 1 5 "${_INPUTS_RANGES_COUNT_MSG}"
+    runner_domain="$(_inputs_runner_domain)"
+    _inputs_ask_list accessors "ADgrams を使う会社のドメイン (カンマで複数。人やグループを直に入れるなら user:・group: で始める)" \
+      _inputs_is_accessor_answer "${_INPUTS_ACCESSOR_ASK_MSG}" 1 1000 \
+      "会社のドメインを、1 つ以上入れてください (いないと、誰も管理画面に入れません)。" "${runner_domain}"
+    accessors="$(jq -c 'map(if test(":") then . else "domain:" + . end)' <<<"${accessors}")"
+    ranges='[]'
+    if [ -n "${domain}" ]; then
+      log_info "MCP に届いてよい送り元には、claude.ai の出口 (160.79.104.0/21 と 153.61.208.0/20) と、Claude Code を使う会社の固定の送り元を入れます。"
+      _inputs_ask_list ranges "MCP に届いてよい送り元の CIDR (0〜5 個。カンマで区切る。絞らないなら空のまま Enter)" inputs_is_cidr \
+        "${_INPUTS_CIDR_MSG}" 0 5 "${_INPUTS_RANGES_COUNT_MSG}"
+    fi
 
     tmp="$(mktemp "${file}.XXXXXX")"
     jq -n \
       --arg project_id "${project_id}" --arg region "${region}" --arg domain "${domain}" \
       --arg claude_ai "${claude_ai}" --arg claude_code "${claude_code}" \
-      --argjson emails "${emails}" --argjson accessors "${accessors}" --argjson ranges "${ranges}" \
+      --argjson accessors "${accessors}" --argjson ranges "${ranges}" \
       '{
         project_id: $project_id,
         region: $region,
-        domain: $domain,
+        domain: (if $domain == "" then null else $domain end),
         connector_client_ids: ({claude_ai: $claude_ai} + (if $claude_code == "" then {} else {claude_code: $claude_code} end)),
-        bootstrap_admin_emails: $emails,
         iap_accessors: $accessors,
         mcp_allowed_source_ranges: $ranges
       }' >"${tmp}"

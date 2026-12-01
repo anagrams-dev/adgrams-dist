@@ -13,8 +13,8 @@ locals {
 
   hsts = "Strict-Transport-Security: max-age=31536000; includeSubDomains"
 
-  # 0.0.0.0/0 があれば、送り元で絞る決まり (MCP の 1100) を作らない
-  mcp_source_restricted = !contains(var.mcp_allowed_source_ranges, "0.0.0.0/0")
+  # 空か 0.0.0.0/0 があれば、送り元で絞る決まり (MCP の 1100) を作らない (空のままだと式が空の文字列になる)
+  mcp_source_restricted = length(var.mcp_allowed_source_ranges) > 0 && !contains(var.mcp_allowed_source_ranges, "0.0.0.0/0")
 
   # 送り元は origin.ip (LB に直につないだ IP) で見る。X-Forwarded-For は送り手が書けるので見ない
   mcp_source_deny_expr = join(" && ", [for r in var.mcp_allowed_source_ranges : "!inIpRange(origin.ip, '${r}')"])
@@ -195,14 +195,6 @@ resource "google_compute_region_network_endpoint_group" "this" {
   }
 }
 
-# API を有効にしても作られず、無いと IAP が「The IAP service account is not provisioned」で断る。Frontend は invoker_iam_disabled なので roles/run.invoker は付けない
-resource "google_project_service_identity" "iap" {
-  provider = google-beta
-
-  project = var.project_id
-  service = "iap.googleapis.com"
-}
-
 # サーバーレスの NEG を付けたバックエンドサービスには、timeout_sec・health_checks・port_name を書かない (使えない)
 resource "google_compute_backend_service" "frontend" {
   project               = var.project_id
@@ -226,8 +218,6 @@ resource "google_compute_backend_service" "frontend" {
     enable      = true
     sample_rate = 1
   }
-
-  depends_on = [google_project_service_identity.iap]
 }
 
 resource "google_compute_backend_service" "mcp" {

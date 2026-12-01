@@ -1,5 +1,6 @@
 # shellcheck shell=bash
-# 証明書の DNS 認証は委任が見えてから通るので、ゾーンと Artifact Registry だけを先に作り、委任が見えるまで止まる
+# ドメインがあるとき: 証明書の DNS 認証は委任が見えてから通るので、ゾーンと Artifact Registry だけを先に作り、委任が見えるまで止まる
+# ドメインが無いとき: ゾーンも NS の待ちも無いので、Artifact Registry だけを作って進む
 
 _dns_normalize() {
   tr '[:upper:]' '[:lower:]' | sed 's/\.$//' | sed '/^$/d' | sort -u
@@ -25,19 +26,30 @@ _dns_write_images() {
 dns_run() {
   local domain servers state delegated=0
   domain="$(jq -r '.domain // empty' "${WORK_DIR}/terraform.tfvars.json")"
-  [ -n "${domain}" ] || die "入力値の domain を読めません。"
+  jq -e . "${WORK_DIR}/terraform.tfvars.json" >/dev/null || die "入力値を読めません。"
   _dns_write_images
 
   tf_init
   state="$(tf state list)" || die "Terraform の state を読めません。上のエラーを確かめてから、もう一度実行してください。"
+  if [ -z "${domain}" ]; then
+    if grep -q '^module\.artifact_registry\.' <<<"${state}"; then
+      log_info "Artifact Registry は、もう作ってあります。"
+    else
+      log_info "Artifact Registry を作ります。"
+      tf apply -auto-approve -input=false \
+        -var-file="${WORK_DIR}/terraform.tfvars.json" -var-file="${WORK_DIR}/images.dns.json" \
+        -target=module.artifact_registry
+    fi
+    return 0
+  fi
   # 確かめずに作る apply は、まだ無いときの 1 回だけにする。ある後の変更は、plan を見て yes と打つ apply で入れる
-  if grep -qxF module.dns.google_dns_managed_zone.this <<<"${state}" && grep -q '^module\.artifact_registry\.' <<<"${state}"; then
+  if grep -qxF 'module.dns[0].google_dns_managed_zone.this' <<<"${state}" && grep -q '^module\.artifact_registry\.' <<<"${state}"; then
     log_info "DNS のゾーンと Artifact Registry は、もう作ってあります。"
   else
     log_info "DNS のゾーンと Artifact Registry を作ります。"
     tf apply -auto-approve -input=false \
       -var-file="${WORK_DIR}/terraform.tfvars.json" -var-file="${WORK_DIR}/images.dns.json" \
-      -target=module.dns.google_dns_managed_zone.this -target=module.artifact_registry
+      '-target=module.dns[0].google_dns_managed_zone.this' -target=module.artifact_registry
   fi
 
   servers="$(tf output -json dns_name_servers | jq -r '.[]?')" || servers=""

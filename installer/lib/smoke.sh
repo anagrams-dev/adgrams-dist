@@ -30,16 +30,24 @@ _smoke_wait_certificate() {
   done
 }
 
+_smoke_output() {
+  local value
+  value="$(tf output -raw "$1")" || value=""
+  [[ "${value}" =~ ^https://[^[:space:]]+$ ]] || die "Terraform の出力 $1 を読めません。"
+  printf '%s\n' "${value%/}"
+}
+
 smoke_run() {
-  local domain app mcp prm body headers code restricted=0
+  local domain ranges app mcp prm body headers code restricted=0 armor=0
   domain="$(jq -r '.domain // empty' "${WORK_DIR}/terraform.tfvars.json")"
-  [ -n "${domain}" ] || die "入力値の domain を読めません。"
-  app="https://adgrams.${domain}/"
-  mcp="https://mcp.adgrams.${domain}/mcp"
-  prm="https://mcp.adgrams.${domain}/.well-known/oauth-protected-resource/mcp"
+  ranges="$(jq -r '(.mcp_allowed_source_ranges // []) | length' "${WORK_DIR}/terraform.tfvars.json")"
+  app="$(_smoke_output app_url)/"
+  mcp="$(_smoke_output mcp_url)"
+  prm="${mcp%/mcp}/.well-known/oauth-protected-resource/mcp"
+  [ -z "${domain}" ] || [ "${ranges}" -eq 0 ] || armor=1
   local -a problems=()
 
-  _smoke_wait_certificate "${app}"
+  [ -z "${domain}" ] || _smoke_wait_certificate "${app}"
 
   body="$(mktemp)"
   code="$(curl -sS -o "${body}" -w '%{http_code}' --max-time 30 "${prm}" 2>/dev/null)" || code="${code:-000}"
@@ -50,7 +58,9 @@ smoke_run() {
         "${body}" >/dev/null 2>&1 ||
         problems+=("PRM (${prm}) の authorization_servers に https://accounts.google.com (末尾の / はあってもよい) がありません。")
       ;;
-    403) restricted=1 ;;
+    403)
+      if [ "${armor}" -eq 1 ]; then restricted=1; else problems+=("PRM (${prm}) が HTTP 403 でした。送り元を絞っていない形では返らない答えです。"); fi
+      ;;
     *) problems+=("PRM (${prm}) が 200 ではなく、$(_smoke_answer "${code}") でした。") ;;
   esac
   rm -f "${body}"
@@ -65,8 +75,16 @@ smoke_run() {
       grep -qi '^www-authenticate:' "${headers}" ||
         problems+=("トークン無しの POST ${mcp} は 401 でしたが、WWW-Authenticate の頭がありません (コネクタが認可サーバーを見つけられません)。")
       ;;
-    403) restricted=1 ;;
-    2??) problems+=("トークン無しの POST ${mcp} が HTTP ${code} を返しました。MCP の認証が効いていません。すぐに mcp_allowed_source_ranges を絞るか、MCP を止めてください。") ;;
+    403)
+      if [ "${armor}" -eq 1 ]; then restricted=1; else problems+=("トークン無しの POST (${mcp}) が HTTP 403 でした。送り元を絞っていない形では返らない答えです。"); fi
+      ;;
+    2??)
+      if [ -z "${domain}" ]; then
+        problems+=("トークン無しの POST ${mcp} が HTTP ${code} を返しました。MCP の認証が効いていません。すぐに MCP を止めてください。")
+      else
+        problems+=("トークン無しの POST ${mcp} が HTTP ${code} を返しました。MCP の認証が効いていません。すぐに mcp_allowed_source_ranges を絞るか、MCP を止めてください。")
+      fi
+      ;;
     *) problems+=("トークン無しの POST ${mcp} が 401 ではなく、$(_smoke_answer "${code}") でした。") ;;
   esac
   rm -f "${headers}"

@@ -2,19 +2,26 @@
 # Firestore・KMS・DNS・監査ログのバケットは削除から守ってあり terraform destroy では消えないので、プロジェクトごと消す
 
 _uninstall_manual_cleanup() {
-  local tfvars="${WORK_DIR}/terraform.tfvars.json" domain="<ドメイン>" clients="入力値を読めないので ID は不明"
+  local tfvars="${WORK_DIR}/terraform.tfvars.json" domain="<ドメイン>" n=0 clients="入力値を読めないので ID は不明"
   if [ -f "${tfvars}" ] && [ "$(jq -r '.project_id // empty' "${tfvars}" 2>/dev/null)" = "${PROJECT_ID}" ]; then
-    domain="$(jq -r '.domain // "<ドメイン>"' "${tfvars}")"
+    domain="$(jq -r '.domain // empty' "${tfvars}")"
     clients="$(jq -r '[.connector_client_ids // {} | .[] | select(. != null)] | join("・")' "${tfvars}")"
     [ -n "${clients}" ] || clients="入力値に ID がありません"
   fi
   log_info ""
   log_info "プロジェクトの外に残るので、手で戻すもの:"
-  log_info "  1. 親の DNS (${domain} を持つところ) に足した、adgrams.${domain} の NS レコード"
-  log_info "  2. Google の OAuth クライアント 2 つ (コネクタ用: ${clients}・媒体連携用)。このプロジェクトの外で作ったときは、作ったプロジェクトで消す"
-  log_info "  3. claude.ai のコネクタ (Claude Code に足した MCP の設定も)"
-  log_info "  4. 配布用の Terraform の customer_readers に入っている、あなたのアカウントかグループ (adgrams-updater@${PROJECT_ID}.iam.gserviceaccount.com を足していれば、それも。アナグラムに外すよう頼む)"
-  log_info "  5. この Cloud Shell の、このプロジェクトの Terraform の作業フォルダ: rm -rf $(tf_data_dir)"
+  if [ -n "${domain}" ]; then
+    n=$((n + 1))
+    log_info "  ${n}. 親の DNS (${domain} を持つところ) に足した、adgrams.${domain} の NS レコード"
+  fi
+  n=$((n + 1))
+  log_info "  ${n}. Google の OAuth クライアント 2 つ (コネクタ用: ${clients}・媒体連携用)。このプロジェクトの外で作ったときは、作ったプロジェクトで消す"
+  n=$((n + 1))
+  log_info "  ${n}. claude.ai のコネクタ (Claude Code に足した MCP の設定も)"
+  n=$((n + 1))
+  log_info "  ${n}. 配布用の Terraform の customer_readers に入っている、あなたのアカウントかグループ (adgrams-updater@${PROJECT_ID}.iam.gserviceaccount.com を足していれば、それも。アナグラムに外すよう頼む)"
+  n=$((n + 1))
+  log_info "  ${n}. この Cloud Shell の、このプロジェクトの Terraform の作業フォルダ: rm -rf $(tf_data_dir)"
 }
 
 uninstall_run() {

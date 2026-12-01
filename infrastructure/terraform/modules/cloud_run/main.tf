@@ -10,7 +10,6 @@ locals {
       GOOGLE_CLOUD_PROJECT          = var.project_id
       API_AUDIENCE                  = var.api_url
       CONNECTOR_CLIENT_IDS          = jsonencode(var.connector_client_ids)
-      BOOTSTRAP_ADMIN_EMAILS        = jsonencode(var.bootstrap_admin_emails)
       FRONTEND_SA_EMAIL             = var.service_account_emails.frontend
       FRONTEND_SA_UNIQUE_ID         = var.service_account_unique_ids.frontend
       MCP_SA_EMAIL                  = var.service_account_emails.mcp
@@ -41,6 +40,9 @@ locals {
     })
   }
 
+  # 既定の形 (use_lb = false) は MCP と Frontend を run.app で直接受け、Frontend は Cloud Run の IAP で守る
+  edge_ingress = var.use_lb ? "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER" : "INGRESS_TRAFFIC_ALL"
+
   claude_code_env = var.claude_code_client_id == null ? {} : { CLAUDE_CODE_CLIENT_ID = var.claude_code_client_id }
 
   services = {
@@ -50,6 +52,7 @@ locals {
       ingress              = "INGRESS_TRAFFIC_INTERNAL_ONLY"
       invoker_iam_disabled = false
       default_uri_disabled = false
+      iap_enabled          = false
       cpu                  = "1"
       memory               = "1Gi"
       timeout              = "60s"
@@ -58,13 +61,14 @@ locals {
       health_path          = "/health/check"
     }
     mcp = {
-      description = "ADgrams の MCP。LB からだけ受ける (Cloud Armor で送り元と path を絞る)"
-      ingress     = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
+      description = var.use_lb ? "ADgrams の MCP。LB からだけ受ける (Cloud Armor で送り元と path を絞る)" : "ADgrams の MCP。run.app で受け、Google のアクセストークンの確かめだけで守る"
+      ingress     = local.edge_ingress
       # allUsers の invoker を付けずに済ませる (ドメイン制限付き共有の組織ポリシーがあっても建つ)。
-      # ingress が LB からだけなので、LB を通らない呼び出しは届かない
+      # LB の形では ingress が LB からだけなので、LB を通らない呼び出しは届かない
       invoker_iam_disabled = true
-      # run.app の URL を止める (要確認: サーバーレスの NEG を通る呼び出しが届くか)
-      default_uri_disabled = true
+      # LB の形では run.app の URL を止める (要確認: サーバーレスの NEG を通る呼び出しが届くか)
+      default_uri_disabled = var.use_lb
+      iap_enabled          = false
       cpu                  = "1"
       # アップロードの同時数をインスタンスごとに 2 にした見積もり (docs/design/mcp-tools.md の「アップロード」)
       memory      = "2Gi"
@@ -74,10 +78,12 @@ locals {
       health_path = "/health/check"
     }
     frontend = {
-      description          = "ADgrams の Frontend。LB からだけ受け、IAP の後ろに置く"
-      ingress              = "INGRESS_TRAFFIC_INTERNAL_LOAD_BALANCER"
-      invoker_iam_disabled = true
-      default_uri_disabled = true
+      description = var.use_lb ? "ADgrams の Frontend。LB からだけ受け、IAP の後ろに置く" : "ADgrams の Frontend。run.app で受け、Cloud Run の IAP の後ろに置く"
+      ingress     = local.edge_ingress
+      # 既定の形では呼び出しの IAM を残し、IAP のサービス エージェントだけに invoker を付ける
+      invoker_iam_disabled = var.use_lb
+      default_uri_disabled = var.use_lb
+      iap_enabled          = !var.use_lb
       cpu                  = "1"
       memory               = "512Mi"
       timeout              = "60s"
@@ -100,7 +106,9 @@ resource "google_cloud_run_v2_service" "this" {
   ingress              = each.value.ingress
   invoker_iam_disabled = each.value.invoker_iam_disabled
   default_uri_disabled = each.value.default_uri_disabled
-  deletion_protection  = var.deletion_protection
+  # false を書かず null にして、IAP を使わないサービスの項目を持たない
+  iap_enabled         = each.value.iap_enabled ? true : null
+  deletion_protection = var.deletion_protection
 
   dynamic "binary_authorization" {
     for_each = var.binary_authorization_policy == null ? [] : [var.binary_authorization_policy]
@@ -194,4 +202,50 @@ resource "google_cloud_run_v2_service_iam_member" "api_invoker" {
   name     = google_cloud_run_v2_service.this["api"].name
   role     = "roles/run.invoker"
   member   = "serviceAccount:${each.value}"
+}
+
+# IAP は Cloud Run を呼ぶので、Frontend の invoker はそのサービス エージェントにだけ付ける
+resource "google_cloud_run_v2_service_iam_member" "frontend_iap_invoker" {
+  count = var.use_lb ? 0 : 1
+
+  project  = var.project_id
+  location = var.region
+  name     = google_cloud_run_v2_service.this["frontend"].name
+  role     = "roles/run.invoker"
+  member   = "serviceAccount:${var.iap_service_agent_email}"
+}
+
+resource "google_iap_web_cloud_run_service_iam_member" "accessors" {
+  for_each = var.use_lb ? toset([]) : toset(var.iap_accessors)
+
+  project                = var.project_id
+  location               = var.region
+  cloud_run_service_name = google_cloud_run_v2_service.this["frontend"].name
+  role                   = "roles/iap.httpsResourceAccessor"
+  member                 = each.value
+
+  # アクセスレベルがあれば、すべてを求める (lb と同じ。要確認: IAM の条件での書き方)
+  dynamic "condition" {
+    for_each = length(var.iap_access_levels) > 0 ? [1] : []
+    content {
+      title       = "adgrams-access-levels"
+      description = "iap_access_levels のすべてを満たすときだけ通す"
+      expression  = join(" && ", [for l in var.iap_access_levels : "\"${l}\" in request.auth.access_levels"])
+    }
+  }
+}
+
+# 管理画面のため、IAP の再認証を求める (要確認: name の形と値)
+resource "google_iap_settings" "frontend" {
+  count = !var.use_lb && var.iap_reauth_max_age != null ? 1 : 0
+
+  name = "projects/${var.project_number}/iap_web/cloud_run-${var.region}/services/${google_cloud_run_v2_service.this["frontend"].name}"
+
+  access_settings {
+    reauth_settings {
+      method      = "LOGIN"
+      max_age     = var.iap_reauth_max_age
+      policy_type = "MINIMUM"
+    }
+  }
 }

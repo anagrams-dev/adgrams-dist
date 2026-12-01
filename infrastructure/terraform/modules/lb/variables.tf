@@ -51,12 +51,13 @@ variable "iap_reauth_max_age" {
 }
 
 variable "mcp_allowed_source_ranges" {
-  description = "MCP に届いてよい送り元の CIDR (1〜5 個)。0.0.0.0/0 を含めば、送り元で絞る決まりを作らない"
+  description = "MCP に届いてよい送り元の CIDR (0〜5 個)。空か 0.0.0.0/0 を含めば、送り元で絞る決まりを作らない"
   type        = list(string)
+  default     = []
 
   validation {
-    condition     = length(var.mcp_allowed_source_ranges) >= 1 && length(var.mcp_allowed_source_ranges) <= 5 && alltrue([for r in var.mcp_allowed_source_ranges : can(cidrhost(r, 0))])
-    error_message = "mcp_allowed_source_ranges は 1 つ以上 5 つまでの CIDR にしてください。どこからでも受けるなら [\"0.0.0.0/0\"] と書いてください。"
+    condition     = length(var.mcp_allowed_source_ranges) <= 5 && alltrue([for r in var.mcp_allowed_source_ranges : can(cidrhost(r, 0))])
+    error_message = "mcp_allowed_source_ranges は 5 つまでの CIDR にしてください。空なら送り元で絞りません。"
   }
 }
 
