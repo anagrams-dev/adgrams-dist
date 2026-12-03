@@ -1,4 +1,4 @@
-# グローバルの外部アプリケーション LB (docs/design/infrastructure.md の「lb」)
+# グローバルの外部アプリケーション LB
 # Cloud Run のサービスは名前 (文字列) で指し、cloud_run モジュールに依存しない
 locals {
   hosts = {
@@ -28,27 +28,17 @@ locals {
 resource "google_compute_global_address" "this" {
   project     = var.project_id
   name        = "adgrams-lb"
-  description = "ADgrams の ALB の IP (adgrams.{domain} と mcp.adgrams.{domain} の A レコード)"
+  description = "ADgrams の ALB の IP ({app_domain} と mcp.{app_domain} の A レコード)"
 }
 
-
-resource "google_certificate_manager_dns_authorization" "this" {
-  for_each = local.hosts
-
-  project     = var.project_id
-  name        = each.key == "app" ? "adgrams" : "adgrams-mcp"
-  description = "${each.value} の証明書の DNS 認証 (CNAME は dns モジュールが作る)"
-  domain      = each.value
-}
 
 resource "google_certificate_manager_certificate" "this" {
   project     = var.project_id
   name        = "adgrams"
-  description = "adgrams.{domain} と mcp.adgrams.{domain} の Google が管理する証明書"
+  description = "{app_domain} と mcp.{app_domain} の Google が管理する証明書 (ロードバランサの認証。A レコードが ALB を指してから発行される)"
 
   managed {
-    domains            = [var.app_host, var.mcp_host]
-    dns_authorizations = [for k in keys(local.hosts) : google_certificate_manager_dns_authorization.this[k].id]
+    domains = [var.app_host, var.mcp_host]
   }
 }
 
@@ -278,7 +268,7 @@ resource "google_iap_settings" "frontend" {
 resource "google_compute_url_map" "https" {
   project     = var.project_id
   name        = "adgrams"
-  description = "adgrams.{domain} → Frontend、mcp.adgrams.{domain} → MCP。知らないホスト名は adgrams.{domain} に送り、どちらのバックエンドにも届けない"
+  description = "{app_domain} → Frontend、mcp.{app_domain} → MCP。知らないホスト名は {app_domain} に送り、どちらのバックエンドにも届けない"
 
   # 知らないホスト名 (IP を直に指すものを含む) はバックエンドに届けず、人向けのホストに送る (脅威モデルの T8)
   # https_redirect は書かない (TargetHttpsProxy の URL map には使えない)

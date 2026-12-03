@@ -10,14 +10,6 @@ override_data {
   }
 }
 
-override_resource {
-  target          = module.dns[0].google_dns_managed_zone.this
-  override_during = plan
-  values = {
-    name_servers = ["ns-cloud-a1.googledomains.com.", "ns-cloud-a2.googledomains.com."]
-  }
-}
-
 variables {
   project_id           = jsondecode(file("examples/test.tfvars.json")).project_id
   region               = jsondecode(file("examples/test.tfvars.json")).region
@@ -29,34 +21,27 @@ variables {
   deletion_protection  = jsondecode(file("examples/test.tfvars.json")).deletion_protection
 }
 
-run "dns_stage_plans_only_zone_and_registry" {
+run "dns_stage_plans_only_lb_address_and_registry" {
   command = plan
 
   variables {
-    domain = "example.com"
+    app_domain = "adgrams.example.com"
   }
 
   plan_options {
-    target = [module.dns[0].google_dns_managed_zone.this, module.artifact_registry]
+    target = [module.lb[0].google_compute_global_address.this, module.artifact_registry]
   }
 
-  # この run の失敗は、cloud_run・lb のリソースが DNS の段に混ざったということ。この 2 つのモジュールに足したリソースは、すべてここに tripwire を足す
   override_resource {
     target          = module.lb[0].google_compute_global_address.this
     override_during = plan
     values = {
-      id = ["tripwire"]
+      address = "203.0.113.10"
     }
   }
 
-  override_resource {
-    target          = module.lb[0].google_certificate_manager_dns_authorization.this
-    override_during = plan
-    values = {
-      id = ["tripwire"]
-    }
-  }
-
+  # この run の失敗は、cloud_run・lb のリソースが DNS の段に混ざったということ。この 2 つのモジュールに足したリソースは、固定の IP のほかは、すべてここに tripwire を足す
+  # IAP のサービス エージェントは lb の depends_on で入るが、どちらの形でも作るものなので、先に作ってよい
   override_resource {
     target          = module.lb[0].google_certificate_manager_certificate.this
     override_during = plan
@@ -91,14 +76,6 @@ run "dns_stage_plans_only_zone_and_registry" {
 
   override_resource {
     target          = module.lb[0].google_compute_region_network_endpoint_group.this
-    override_during = plan
-    values = {
-      id = ["tripwire"]
-    }
-  }
-
-  override_resource {
-    target          = google_project_service_identity.iap
     override_during = plan
     values = {
       id = ["tripwire"]
@@ -210,8 +187,16 @@ run "dns_stage_plans_only_zone_and_registry" {
   }
 
   assert {
-    condition     = length(output.dns_name_servers) == 2
-    error_message = "DNS の段では、ゾーンの NS (dns_name_servers) が lb・cloud_run なしで出てください。"
+    condition = jsonencode(output.dns_records) == jsonencode([
+      { name = "adgrams.example.com", type = "A", data = "203.0.113.10" },
+      { name = "mcp.adgrams.example.com", type = "A", data = "203.0.113.10" },
+    ])
+    error_message = "DNS の段では、足す A レコード (dns_records) が、lb の固定の IP だけから出てください。"
+  }
+
+  assert {
+    condition     = output.lb_ip_address == "203.0.113.10"
+    error_message = "DNS の段では、インストーラが読む ALB の IP (lb_ip_address) が出てください。"
   }
 }
 
@@ -225,7 +210,7 @@ run "production_example_is_valid" {
   variables {
     project_id                = jsondecode(file("examples/production.tfvars.json")).project_id
     region                    = jsondecode(file("examples/production.tfvars.json")).region
-    domain                    = jsondecode(file("examples/production.tfvars.json")).domain
+    app_domain                = jsondecode(file("examples/production.tfvars.json")).app_domain
     connector_client_ids      = jsondecode(file("examples/production.tfvars.json")).connector_client_ids
     iap_accessors             = jsondecode(file("examples/production.tfvars.json")).iap_accessors
     images                    = jsondecode(file("examples/production.tfvars.json")).images
@@ -236,11 +221,11 @@ run "production_example_is_valid" {
   }
 }
 
-run "domain_without_source_ranges_plans" {
+run "app_domain_without_source_ranges_plans" {
   command = plan
 
   variables {
-    domain                    = "example.com"
+    app_domain                = "adgrams.example.com"
     mcp_allowed_source_ranges = []
   }
 }
@@ -249,7 +234,7 @@ run "more_than_five_source_ranges_is_rejected" {
   command = plan
 
   variables {
-    domain                    = "example.com"
+    app_domain                = "adgrams.example.com"
     mcp_allowed_source_ranges = ["10.0.0.0/8", "10.1.0.0/16", "10.2.0.0/16", "10.3.0.0/16", "10.4.0.0/16", "10.5.0.0/16"]
   }
 

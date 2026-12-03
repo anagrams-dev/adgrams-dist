@@ -66,11 +66,17 @@ _update_swap_services() {
 }
 
 update_run() {
-  local tfvars="${WORK_DIR}/terraform.tfvars.json" version region member updater
+  local tfvars="${WORK_DIR}/terraform.tfvars.json" version region member updater legacy
   [ -n "${PROJECT_ID:-}" ] || die "プロジェクトが決まっていません。--project=<プロジェクト ID> を付けて実行してください。"
   # 更新は、導入した人とは別の人が、手元のファイルの無い Cloud Shell で行うこともあるので、保存した入力値だけを使う
   inputs_load ||
     die "保存した入力値 (gs://${PROJECT_ID}-adgrams-inputs/terraform.tfvars.json) がありません。先に adgrams install で建ててください。"
+  # update は事前チェックを流さず、Terraform は知らない変数 (domain) を警告だけで通すので、止めないと既定の形の plan になる
+  legacy="$(inputs_legacy_domain_problem "${tfvars}")"
+  if [ -n "${legacy}" ]; then
+    printf ' - %s\n' "${legacy}" >&2
+    die "入力値の形が違います。直してから、もう一度実行してください。"
+  fi
   release_check
   version="$(release_version)"
   region="$(jq -r '.region // empty' "${tfvars}")"

@@ -55,6 +55,14 @@ locals {
         "jsonPayload.audit.change.changes.is_admin.to=true",
       ])
     }
+    "adgrams-general-write-added" = {
+      description    = "一般に許す一覧に行が足された (api.admin_change の change.action=\"general_write.added\")。一般が配信中の物を変えられるようになる"
+      resource_types = local.audit_types
+      filter = join("\nAND ", [
+        local.admin_filter,
+        "jsonPayload.audit.change.action=\"general_write.added\"",
+      ])
+    }
     "adgrams-audit-gaps-high" = {
       description    = "欠落の検知で「高」が見つかった (api.audit_access の gaps.high > 0)"
       resource_types = local.audit_types
@@ -73,7 +81,7 @@ resource "google_logging_project_bucket_config" "audit" {
   project        = var.project_id
   location       = var.location
   bucket_id      = local.bucket_id
-  description    = "ADgrams の監査ログ (docs/design/audit.md)"
+  description    = "ADgrams の監査ログ (docs/install/troubleshooting.md の「アラートごとの意味と対応」)"
   retention_days = var.retention_days
   locked         = var.bucket_locked
 
@@ -157,7 +165,7 @@ resource "google_monitoring_alert_policy" "watch" {
 
   documentation {
     mime_type = "text/markdown"
-    content   = "${local.metrics[each.key].description}。docs/design/audit.md の「アラート」を参照する。"
+    content   = "${local.metrics[each.key].description}。docs/install/troubleshooting.md の「アラートごとの意味と対応」を参照する。"
   }
 
   conditions {

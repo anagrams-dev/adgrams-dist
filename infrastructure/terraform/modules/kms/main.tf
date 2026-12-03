@@ -1,5 +1,4 @@
 locals {
-  # 鍵の使い方 (トークンごとの鍵を KMS で包む・AAD) は docs/design/data-model.md
   data_keys = toset(["media-tokens", "media-app-credentials"])
 
   rotation_period            = "7776000s"

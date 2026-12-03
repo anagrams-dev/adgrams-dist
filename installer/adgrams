@@ -27,7 +27,7 @@ usage() {
 使い方: adgrams <コマンド> [--project=<プロジェクト ID>]
 
 コマンド:
-  install    建てる。独自ドメインの形では、DNS の委任を足した後に、もう一度実行して続きを進める (入れた版と同じ版の配布物だけ)
+  install    建てる。独自ドメインの形では、顧客の DNS に A レコードを足した後に、もう一度実行して続きを進める (入れた版と同じ版の配布物だけ)
   update     この配布物の版に更新する (新しい版の配布物を展開し、その中の installer/adgrams で実行する。版を替えるのは update だけ)
   uninstall  プロジェクトごと消す (--project が要る。端末で、プロジェクト ID を打ち直して確かめる)
   diagnose   秘密と業務のデータを除いた診断の情報を、いまのフォルダの adgrams-diagnose-<UTC の時刻>.txt に書き出す
@@ -50,9 +50,9 @@ cmd_install() {
   log_info "事前チェックを通りました。"
   version_check_install
   base_run
-  # バケットは base_run が作る。2 回目 (委任の後) の実行は、ここに置いた入力値を読む
+  # バケットは base_run が作る。2 回目 (A レコードを足した後) の実行は、ここに置いた入力値を読む
   if [ "${loaded}" -eq 0 ]; then inputs_save; fi
-  # 委任がまだ見えなければ、ここで exit 0 で止まる
+  # A レコードがまだ ALB を指していなければ、ここで exit 0 で止まる
   dns_run
   images_run
   deploy_run

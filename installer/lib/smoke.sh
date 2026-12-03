@@ -9,7 +9,7 @@ _smoke_answer() {
 
 # curl は既定で証明書を確かめるので、HTTP の答えが返れば、証明書は効いている
 _smoke_wait_certificate() {
-  local url="$1" interval timeout attempts attempt=1 code
+  local url="$1" app_domain="$2" interval timeout attempts attempt=1 code
   interval="${ADGRAMS_SMOKE_INTERVAL:-60}"
   timeout="${ADGRAMS_SMOKE_TIMEOUT:-3600}"
   attempts=$((timeout / (interval > 0 ? interval : 1)))
@@ -22,7 +22,7 @@ _smoke_wait_certificate() {
       return 0
     fi
     if [ "${attempt}" -ge "${attempts}" ]; then
-      die "証明書が効きません (${url})。DNS の委任と、gcloud certificate-manager certificates list --project=${PROJECT_ID} の状態を確かめてから、もう一度実行してください。"
+      die "証明書が効きません (${url})。${app_domain} と mcp.${app_domain} の A レコードが ALB の IP だけを指し、AAAA レコードが無く、CAA レコード (親のドメインのものも) が pki.goog か letsencrypt.org を許していることと、gcloud certificate-manager certificates list --project=${PROJECT_ID} の状態を確かめてから、もう一度実行してください。"
     fi
     log_info "  まだ効いていません。待ちます (${attempt}/${attempts})。"
     attempt=$((attempt + 1))
@@ -38,16 +38,16 @@ _smoke_output() {
 }
 
 smoke_run() {
-  local domain ranges app mcp prm body headers code restricted=0 armor=0
-  domain="$(jq -r '.domain // empty' "${WORK_DIR}/terraform.tfvars.json")"
+  local app_domain ranges app mcp prm body headers code restricted=0 armor=0
+  app_domain="$(jq -r '.app_domain // empty' "${WORK_DIR}/terraform.tfvars.json")"
   ranges="$(jq -r '(.mcp_allowed_source_ranges // []) | length' "${WORK_DIR}/terraform.tfvars.json")"
   app="$(_smoke_output app_url)/"
   mcp="$(_smoke_output mcp_url)"
   prm="${mcp%/mcp}/.well-known/oauth-protected-resource/mcp"
-  [ -z "${domain}" ] || [ "${ranges}" -eq 0 ] || armor=1
+  [ -z "${app_domain}" ] || [ "${ranges}" -eq 0 ] || armor=1
   local -a problems=()
 
-  [ -z "${domain}" ] || _smoke_wait_certificate "${app}"
+  [ -z "${app_domain}" ] || _smoke_wait_certificate "${app}" "${app_domain}"
 
   body="$(mktemp)"
   code="$(curl -sS -o "${body}" -w '%{http_code}' --max-time 30 "${prm}" 2>/dev/null)" || code="${code:-000}"
@@ -79,7 +79,7 @@ smoke_run() {
       if [ "${armor}" -eq 1 ]; then restricted=1; else problems+=("トークン無しの POST (${mcp}) が HTTP 403 でした。送り元を絞っていない形では返らない答えです。"); fi
       ;;
     2??)
-      if [ -z "${domain}" ]; then
+      if [ -z "${app_domain}" ]; then
         problems+=("トークン無しの POST ${mcp} が HTTP ${code} を返しました。MCP の認証が効いていません。すぐに MCP を止めてください。")
       else
         problems+=("トークン無しの POST ${mcp} が HTTP ${code} を返しました。MCP の認証が効いていません。すぐに mcp_allowed_source_ranges を絞るか、MCP を止めてください。")

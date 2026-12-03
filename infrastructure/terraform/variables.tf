@@ -9,14 +9,20 @@ variable "region" {
   default     = "asia-northeast1"
 }
 
-variable "domain" {
-  description = "独自ドメインの形にするときの顧客のドメイン (例 example.com)。adgrams.{domain} と mcp.adgrams.{domain} と ALB を作る。null なら ALB と DNS を作らず、run.app の URL で受ける"
+variable "app_domain" {
+  description = "独自ドメインの形にするときの ADgrams のドメイン (例 adgrams.example.com、専用に取ったドメインなら adgrams.jp)。画面を {app_domain}、MCP を mcp.{app_domain} にし、ALB を作る。顧客の DNS に、2 つの名前の A レコード (出力 dns_records) を足す。null なら ALB を作らず、run.app の URL で受ける"
   type        = string
   default     = null
 
   validation {
-    condition     = var.domain == null || can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$", coalesce(var.domain, "x")))
-    error_message = "domain は null か、example.com の形 (小文字・末尾のドットなし) にしてください。"
+    condition     = var.app_domain == null || can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$", coalesce(var.app_domain, "x")))
+    error_message = "app_domain は null か、adgrams.example.com の形 (小文字・末尾のドットなし) にしてください。"
+  }
+
+  # error_message は null のときも組み立てられるので、coalesce で null を文に入れない
+  validation {
+    condition     = !contains([for m in var.iap_accessors : lower(trimprefix(m, "domain:")) if startswith(m, "domain:")], coalesce(var.app_domain, "-"))
+    error_message = "app_domain に、IAP を通す会社のドメイン (${coalesce(var.app_domain, "-")}) と同じ値が入っています。会社のドメインそのものを ADgrams に向けると、会社のサイトが止まります。adgrams.${coalesce(var.app_domain, "-")} のようなサブドメインか、ADgrams 専用に取ったドメインにしてください。"
   }
 }
 
@@ -129,7 +135,7 @@ variable "kms_protection_level" {
 }
 
 variable "mcp_allowed_source_ranges" {
-  description = "MCP に届いてよい送り元の CIDR。5 つまで。空なら絞らない (既定)。ALB の Cloud Armor で絞るので、domain が要る"
+  description = "MCP に届いてよい送り元の CIDR。5 つまで。空なら絞らない (既定)。ALB の Cloud Armor で絞るので、app_domain が要る"
   type        = list(string)
   default     = []
 
@@ -145,13 +151,13 @@ variable "mcp_allowed_source_ranges" {
 
   # ALB が無いと絞れないのに、絞ったつもりになるのを止める
   validation {
-    condition     = length(var.mcp_allowed_source_ranges) == 0 || var.domain != null
-    error_message = "mcp_allowed_source_ranges で送り元を絞るには、domain が要ります (ALB の Cloud Armor で絞るため)。"
+    condition     = length(var.mcp_allowed_source_ranges) == 0 || var.app_domain != null
+    error_message = "mcp_allowed_source_ranges で送り元を絞るには、app_domain が要ります (ALB の Cloud Armor で絞るため)。"
   }
 }
 
 variable "mcp_ip_rate_limit_per_minute" {
-  description = "Cloud Armor の、送り元の IP ごとの粗い上限 (1 分あたり。MCP と Frontend の両方に付ける)。Cloud Armor は ALB に付くので、domain のときだけ効く"
+  description = "Cloud Armor の、送り元の IP ごとの粗い上限 (1 分あたり。MCP と Frontend の両方に付ける)。Cloud Armor は ALB に付くので、app_domain のときだけ効く"
   type        = number
   default     = 1200
 

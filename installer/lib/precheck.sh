@@ -151,12 +151,12 @@ _precheck_verdict() {
 }
 
 _precheck_org_policies() {
-  local tfvars="$1" location value binary_authorization verdict domain public_ingress=all
+  local tfvars="$1" location value binary_authorization verdict app_domain public_ingress=all
   local -a missing locations services
 
   # ドメインを読めない・空のときは、既定の形として見る (ALB の形のときだけ足す確かめを飛ばし、ingress は all を求める)
-  domain="$(jq -r '.domain // empty' "${tfvars}")"
-  if [ -n "${domain}" ]; then public_ingress=internal-and-cloud-load-balancing; fi
+  app_domain="$(jq -r '.app_domain // empty' "${tfvars}")"
+  if [ -n "${app_domain}" ]; then public_ingress=internal-and-cloud-load-balancing; fi
 
   # 新しいプロジェクトでは無効で、組織ポリシーを読めない。有効にできなくても、読めたものは使う
   if ! run_gcloud services enable orgpolicy.googleapis.com >/dev/null 2>&1; then
@@ -173,10 +173,10 @@ _precheck_org_policies() {
       [ "$(_precheck_verdict "${PRECHECK_POLICY}" "${value}")" = allow ] || missing+=("${value}")
     done
     if [ "${#missing[@]}" -gt 0 ]; then
-      if [ -n "${domain}" ]; then
+      if [ -n "${app_domain}" ]; then
         _precheck_problem "組織ポリシー run.allowedIngress で、Cloud Run の ingress の $(_precheck_join "${missing[@]}") が許されていません (API は internal、MCP と Frontend は internal-and-cloud-load-balancing を使う)。"
       elif [[ " ${missing[*]} " == *" all "* ]]; then
-        _precheck_problem "組織ポリシー run.allowedIngress で、Cloud Run の ingress の $(_precheck_join "${missing[@]}") が許されていません (API は internal、MCP と Frontend は all を使う)。入力値に独自ドメイン (domain) を入れて、ALB の形で建ててください。"
+        _precheck_problem "組織ポリシー run.allowedIngress で、Cloud Run の ingress の $(_precheck_join "${missing[@]}") が許されていません (API は internal、MCP と Frontend は all を使う)。入力値に独自ドメイン (app_domain) を入れて、ALB の形で建ててください。"
       else
         _precheck_problem "組織ポリシー run.allowedIngress で、Cloud Run の ingress の $(_precheck_join "${missing[@]}") が許されていません (API は、どちらの形でも internal を使う)。"
       fi
@@ -225,7 +225,7 @@ _precheck_org_policies() {
     fi
   fi
 
-  if [ -n "${domain}" ] && _precheck_policy compute.restrictLoadBalancerCreationForTypes &&
+  if [ -n "${app_domain}" ] && _precheck_policy compute.restrictLoadBalancerCreationForTypes &&
     [ "$(_precheck_verdict "${PRECHECK_POLICY}" GLOBAL_EXTERNAL_MANAGED_HTTP_HTTPS in:EXTERNAL)" != allow ]; then
     _precheck_problem "組織ポリシー compute.restrictLoadBalancerCreationForTypes で、グローバルの外部アプリケーション LB (GLOBAL_EXTERNAL_MANAGED_HTTP_HTTPS) が許されていません。"
   fi

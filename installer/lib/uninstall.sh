@@ -1,18 +1,20 @@
 # shellcheck shell=bash
-# Firestore・KMS・DNS・監査ログのバケットは削除から守ってあり terraform destroy では消えないので、プロジェクトごと消す
+# Firestore・KMS・監査ログのバケットは削除から守ってあり terraform destroy では消えないので、プロジェクトごと消す
 
 _uninstall_manual_cleanup() {
-  local tfvars="${WORK_DIR}/terraform.tfvars.json" domain="<ドメイン>" n=0 clients="入力値を読めないので ID は不明"
+  local tfvars="${WORK_DIR}/terraform.tfvars.json" app_domain="<ADgrams のドメイン>" n=0 clients="入力値を読めないので ID は不明"
   if [ -f "${tfvars}" ] && [ "$(jq -r '.project_id // empty' "${tfvars}" 2>/dev/null)" = "${PROJECT_ID}" ]; then
-    domain="$(jq -r '.domain // empty' "${tfvars}")"
+    app_domain="$(jq -r '.app_domain // empty' "${tfvars}")"
     clients="$(jq -r '[.connector_client_ids // {} | .[] | select(. != null)] | join("・")' "${tfvars}")"
     [ -n "${clients}" ] || clients="入力値に ID がありません"
   fi
   log_info ""
   log_info "プロジェクトの外に残るので、手で戻すもの:"
-  if [ -n "${domain}" ]; then
+  if [ -n "${app_domain}" ]; then
     n=$((n + 1))
-    log_info "  ${n}. 親の DNS (${domain} を持つところ) に足した、adgrams.${domain} の NS レコード"
+    log_info "  ${n}. 顧客の DNS に足した、${app_domain} と mcp.${app_domain} の A レコード (残すと、手放した ALB の IP がほかの人に割り当てられたとき、その人がこの名前を名乗れる)"
+    n=$((n + 1))
+    log_info "  ${n}. ${app_domain} を ADgrams のために取ったときは、ドメインの更新を止める前に、媒体アプリ (Google・Meta・Yahoo) の redirect URI と、claude.ai・Claude Code のコネクタを消す (失効した後に他人が取り直すと、残った登録がその人のサーバーに向く)"
   fi
   n=$((n + 1))
   log_info "  ${n}. Google の OAuth クライアント 2 つ (コネクタ用: ${clients}・媒体連携用)。このプロジェクトの外で作ったときは、作ったプロジェクトで消す"

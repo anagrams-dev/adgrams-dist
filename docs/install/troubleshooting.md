@@ -9,19 +9,22 @@
 | 出た文 | すること |
 |---|---|
 | 事前チェックで、直すものが … つ見つかりました | 並んだものをすべて直す |
+| domain は使いません (事前チェックか「入力値の形が違います」の上に出る) | 前の版の入力値。[入力値を直す](#入力値を直す) で `"domain"` を消し、`"app_domain"` に、画面のドメイン (前の `domain` が `example.com` なら `adgrams.example.com`) を入れる。`"domain": null` だけなら止まらない |
+| app_domain に、IAP を通す会社のドメイン … と同じ値が入っています | 会社のドメインそのものは使えない。`adgrams.<会社のドメイン>` のようなサブドメインか、ADgrams のために取ったドメインにする (保存した入力値なら [入力値を直す](#入力値を直す) で直す。問いに答えて止まったなら、install を実行し直して答え直す) |
 | … の権限がありません | 実行する人に、このプロジェクトの `roles/owner` を付ける (グループからでもよい) |
 | 課金が有効ではありません | [2.3](README.md#23-プロジェクトを作る) の `gcloud billing projects link` を実行する |
 | 組織ポリシー … | 組織の管理者に [組織ポリシー](#組織ポリシー) の表を見せ、このプロジェクトの例外を頼む |
 | バケット … は、プロジェクト … のものではありません | 同じ名前のバケットを、ほかの人が先に作っている。別のプロジェクト ID で [2.3](README.md#23-プロジェクトを作る) からやり直す |
 | バケット … の持ち主を確かめられません | 上に出た gcloud のエラー (権限・ネットワーク) を直す |
-| NS を問い合わせられませんでした (dig が失敗しました。独自ドメインのときだけ) | Cloud Shell から `8.8.8.8` に DNS で届くかを確かめる |
+| … の A レコードを問い合わせられませんでした (dig が失敗しました。独自ドメインのときだけ) | Cloud Shell から `8.8.8.8` に DNS で届くかを確かめる |
+| Terraform の出力 lb_ip_address (ALB の IP) を読めません | 1 回目の install の ALB の IP の apply が通ったかを、上に出た Terraform のエラーで確かめ、実行し直す |
 | adgrams-deployer になりすませません | 権限の反映を待っている。数分待つ |
 | 配布用のレジストリから … のイメージを読めません | アナグラムに読み取りを頼む ([1.2](README.md#12-アナグラムに読み取りを頼む)) |
 | … のイメージの署名を、配布物の公開鍵で確かめられません | 続けない。[診断](#診断) のファイルを付けて、アナグラムに知らせる |
 | IPv6 で Google の API (logging.googleapis.com) につながらず、インストーラが IPv6 を止められませんでした | インストーラは Cloud Shell では IPv6 を自分で止めて進む。Cloud Shell の外で実行したときと、`sudo` が無い・パスワードを求める・設定が効かないとき、[診断](#診断) (手元を変えないので止めない) では止まる。`sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1` を実行してから、実行し直す |
 | Google の API (logging.googleapis.com) に、IPv4 でも IPv6 でもつながりません | Cloud Shell のネットワークを確かめる。Cloud Shell を開き直してから ([Cloud Shell が切れた](#cloud-shell-が切れた))、実行し直す |
 | plan を作れません・apply が失敗しました | 上に出た Terraform のエラーを直す |
-| 証明書が効きません (独自ドメインのときだけ) | [2.6](custom-domain.md#26-ns-レコードを足す) の `dig` と、`gcloud certificate-manager certificates list --project="${PROJECT_ID}"` の状態を見る |
+| 証明書が効きません (独自ドメインのときだけ) | [2.6](custom-domain.md#26-a-レコードを足す) の `dig` (2 つの名前の A が ALB の IP だけを指すか) と、`dig @8.8.8.8 +short AAAA <ADgrams のドメイン>` (`mcp.` の名前も。AAAA が無いか) と、CAA (2.6 の 3。親のドメインの CAA が発行元を許しているか) と、`gcloud certificate-manager certificates list --project="${PROJECT_ID}"` の状態を見る |
 | この配布物の版 (…) は、…に入れた版 (…) より古いので、install しません | 最後に install・update した版のフォルダで実行し直す。戻すなら [前の版に戻す](README.md#前の版に戻す) |
 | この配布物の版 (…) は、…に入れた版 (…) より新しいので、install しません | 版を上げるのは [更新](README.md#更新) の update |
 | 入れた版の記録 (…) が無いのに、adgrams-… が、この配布物 (…) とは別のイメージ (…) で動いています | そのフォルダで update を実行し、求められた版を打つ |
@@ -84,11 +87,12 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
  - 変更の一覧が出たら、確かめてから `yes` と打つ
  - 名前と形は `infrastructure/terraform/variables.tf`。例は [test.tfvars.json](../../infrastructure/terraform/examples/test.tfvars.json) と [production.tfvars.json](../../infrastructure/terraform/examples/production.tfvars.json)
  - `images` は書かない (インストーラが作る)
+ - 前の版の入力値に `"domain": null` が残っていると、plan に `Value for undeclared variable` の警告が出る。止まらないので、そのままでよい (消してもよい)
  - 前の値も残っている (`gcloud storage ls --all-versions "gs://${PROJECT_ID}-adgrams-inputs/"`)
 
 ### 後から変えられないもの
 
-`domain` は、この表に無い。形を変える手順は [形を後から変えるとき](custom-domain.md#形を後から変えるとき)。
+`app_domain` は、この表に無い。形を変える手順は [形を後から変えるとき](custom-domain.md#形を後から変えるとき)。
 
 変えると、事前チェック・plan・apply のどこかで止まる (plan では「Instance cannot be destroyed」と出る)。誤ったまま作ったら、[アンインストール](README.md#アンインストール) して、別のプロジェクト ID で建て直すしかない。
 
@@ -99,6 +103,38 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 | `firestore_location`・`firestore_cmek`・`kms_protection_level` | 独自ドメインの形: 2 回目の install の後 (その前なら直せる)。既定の形: 1 回目の install で `yes` を打った後 (その前なら直せる) |
 | `audit_bucket_locked` | `true` にした後 |
 
+## 管理者がいなくなったとき
+
+ADgrams の管理者が全員いなくなった (辞めた・止まった) とき、またはオンボーディングで入れたメールが誤っていて誰も管理者として入れないときは、クラウド管理者が Firestore を直して戻す。先に Firestore のデータアクセスの監査ログを有効にして、誰が直したかを残す (手順の細かいところは[要確認](unverified.md))。
+
+ - 管理者にしたい人が利用者にいれば、`users/{sub}` の `is_admin` を `true` にする
+ - 利用者がまだ 1 人もいなければ、`user_invitations` と `system/onboarding` を消す。次に画面を開いた人に、オンボーディングがまた出る
+
+## 暗号文が壊れたとき
+
+KMS で開けない暗号文 (KMS の鍵の名前を誤って替えた・文書を別の文書から写した) や、形の壊れた文書があると、ADgrams はトークンや secret を使わずに止まる。
+
+| 文書 | 起きること | 直し方 |
+|---|---|---|
+| 媒体連携 (`media_connections/{sub}:{token_set}`) | 交換は `RELINK_REQUIRED` になり、API は ERROR のログを残す。本人の解除と管理者の停止では、文書を捨てる (`unlinked`・`decryption_failed` の記録が残る) | 運用者が媒体連携の画面でつなぎ直す (文書が作り直される)。Firestore を直す必要は無い |
+| 媒体アプリの secret を開けない (形は正しい) | その媒体アプリを使う交換・連携は `MEDIA_UNAVAILABLE` になり、API は「管理者が媒体アプリを確かめて登録し直す」ERROR のログを残す | ADgrams の管理者が、管理画面で `client_secret` (Google 広告は developer token も) を入れ直す。`client_id` を変えなければ、運用者の連携はそのまま使える |
+| 媒体アプリの文書の形が壊れた (暗号文の形が違う・`provider` が path と違う) | 管理画面の `GET /admin/media-apps` と `PUT /admin/media-apps/{provider}` が 500 になる (画面から直せない) | クラウド管理者が Firestore の `media_apps/{provider}` を消し (Firestore のデータアクセスの監査ログに残る)、ADgrams の管理者が管理画面で登録し直す。`client_id` を前と同じにすれば、運用者の連携はそのまま使える |
+
+ - `KMS_KEY_MEDIA_TOKENS` を誤って別の鍵に向けると、全員の媒体連携が次の交換で `relink_required` (`decryption_failed`) になる。鍵の名前は Terraform の出力から入れ、手で替えない
+ - Firestore を直接書き換えるのは、上の表と[管理者がいなくなったとき](#管理者がいなくなったとき)の「文書を消す」「`is_admin` を直す」ときだけにする。暗号文を手で写したり作ったりしない (暗号文は文書の path に結び付いているので、別の文書では開けない)
+
+## アラートごとの意味と対応
+
+監査のアラート (Cloud Monitoring。`alert_notification_channels` を入れたときだけ作られる) が届いたら、アラート名で下の表を見る。記録は監査ログバケット `adgrams-audit` にあり、ADgrams の管理画面の監査ログ (一覧と CSV) でも見られる (`adgrams-audit-config-changes` だけは、Cloud Logging の管理アクティビティの監査ログ (`_Required`) にある)。
+
+| アラート | 意味 | すること |
+|---|---|---|
+| `adgrams-audit-config-changes` | 監査の守り (ログのシンク・除外・バケット・ビュー・リンク、KMS の IAM・鍵の版) を変える操作があった | Cloud Logging の管理アクティビティの監査ログで、誰が何を変えたかを見る。心当たりが無ければ、変更を戻し、その人の権限を見直す |
+| `adgrams-admin-self-membership` | ADgrams の管理者が、自分を案件に足した・自分のロールを変えた・自分に管理者の印を付けた | 管理画面の監査ログで、`api.admin_change` の `change.self` が true の記録の人と案件を見る。本人に理由を確かめ、不要なら外す |
+| `adgrams-admin-granted` | 管理者になりうる変更があった (管理者の印・管理者の招待・管理者の招待からの登録。オンボーディングを含む) | 監査ログで `change.changes.is_admin.to` が true の記録の、足した人と足された人を見る。心当たりが無ければ、足された人の管理者の印を外し、招待を取り消す |
+| `adgrams-general-write-added` | 一般に許す一覧に行が足された。一般の運用者が、その媒体の配信中の物 (またはアカウント全体に効く物) を、作成・更新できるようになった | 監査ログで `change.action` が `general_write.added` の記録の、足した人と足した行 (`change.target`・`change.changes`) を見る。意図した変更なら対応は要らない。意図しないなら、ADgrams の管理者がその行を一般に許す一覧から外す |
+| `adgrams-audit-gaps-high` | 監査の欠落の検知で「高」が見つかった (MCP の実行の前後の記録と、API の交換の記録が合わない) | 管理画面の監査ログの欠落の検知で、見つかった呼び出しを見る。記録が消された・書けなかった疑いがあるので、監査ログバケットのシンクと権限を確かめ、解決しなければ[診断](#診断)のファイルを付けて、アナグラムに知らせる |
+
 ## 組織ポリシー
 
 インストーラの事前チェックが次を調べる (読むために、このプロジェクトの `orgpolicy.googleapis.com` を有効にする)。引っかかったら、組織の管理者に、このプロジェクトの例外を頼む。
@@ -106,7 +142,7 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 | 制約 | 要ること |
 |---|---|
 | `run.managed.requireInvokerIam` | 効いていないこと (ADgrams は Cloud Run の呼び出しの IAM を外す。既定の形では MCP を run.app で公開し、独自ドメインの形では LB の後ろに置く) |
-| `run.allowedIngress` | 既定の形: `internal` と `all`。独自ドメイン: `internal` と `internal-and-cloud-load-balancing`。既定の形で `all` が許されていなければ、入力値に独自ドメインを入れて ALB の形で建てる |
+| `run.allowedIngress` | 既定の形: `internal` と `all`。独自ドメイン: `internal` と `internal-and-cloud-load-balancing`。既定の形で `all` が許されていなければ、入力値に独自ドメイン (`app_domain`) を入れて ALB の形で建てる |
 | `run.allowedVPCEgress` | `all-traffic` が許されていること |
 | `run.allowedBinaryAuthorizationPolicies` | Binary Authorization のポリシーを付けないサービスが許されていること |
 | `gcp.resourceLocations` | リージョン (と Firestore の場所) が許されていること |
@@ -116,7 +152,7 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 
 ## テストの環境で建てるとき
 
- - 独自ドメインの形: [2.7](custom-domain.md#27-2-回目の-install) の前に、既定の形: [2.5](README.md#25-1-回目の-install) の変更の一覧が出た後、`yes` を打たずに止めて、[入力値を直す](#入力値を直す) で `"kms_protection_level": "SOFTWARE"` と `"deletion_protection": false` を足す ([test.tfvars.json](../../infrastructure/terraform/examples/test.tfvars.json) と同じ)。既定の形は、足したら install を実行し直す (入力値はもう保存されている)。`yes` を打つと HSM と削除保護で建ち、`kms_protection_level` は後から変えられない
+ - 独自ドメインの形: [2.7](custom-domain.md#27-2-回目の-install) の前に、既定の形: [2.5](README.md#25-install-する) の変更の一覧が出た後、`yes` を打たずに止めて、[入力値を直す](#入力値を直す) で `"kms_protection_level": "SOFTWARE"` と `"deletion_protection": false` を足す ([test.tfvars.json](../../infrastructure/terraform/examples/test.tfvars.json) と同じ)。既定の形は、足したら install を実行し直す (入力値はもう保存されている)。`yes` を打つと HSM と削除保護で建ち、`kms_protection_level` は後から変えられない
  - `audit_bucket_locked` は `false` (既定) のままにする
  - 本物の広告アカウントを使うなら、テストでも独自ドメインの形にして `mcp_allowed_source_ranges` を絞る (既定の形は絞れない)
  - 終わったら、[アンインストール](README.md#アンインストール) でプロジェクトごと消す

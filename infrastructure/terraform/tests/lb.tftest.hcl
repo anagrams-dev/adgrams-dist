@@ -78,3 +78,43 @@ run "mcp_source_rule_absent_when_ranges_open" {
     error_message = "0.0.0.0/0 を含むなら、priority 1100 の送り元の規則を作らないでください。"
   }
 }
+
+run "certificate_uses_load_balancer_authorization" {
+  command = plan
+
+  module {
+    source = "./modules/lb"
+  }
+
+  variables {
+    app_host = "adgrams.jp"
+    mcp_host = "mcp.adgrams.jp"
+  }
+
+  # DNS 認証を書かなければロードバランサの認証になり、顧客の DNS に CNAME が要らない
+  assert {
+    condition     = length(coalesce(google_certificate_manager_certificate.this.managed[0].dns_authorizations, [])) == 0
+    error_message = "証明書は DNS 認証を使わず、ロードバランサの認証にしてください。"
+  }
+
+  assert {
+    condition     = google_certificate_manager_certificate.this.managed[0].domains == tolist(["adgrams.jp", "mcp.adgrams.jp"])
+    error_message = "証明書の名前は、app_host と mcp_host の 2 つにしてください。"
+  }
+
+  assert {
+    condition     = google_certificate_manager_certificate_map_entry.this["app"].hostname == "adgrams.jp" && google_certificate_manager_certificate_map_entry.this["mcp"].hostname == "mcp.adgrams.jp"
+    error_message = "証明書の map の entry を、app_host と mcp_host に付けてください。"
+  }
+
+  assert {
+    condition     = google_compute_url_map.https.default_url_redirect[0].host_redirect == "adgrams.jp"
+    error_message = "URL map は、知らないホスト名を app_host に送ってください。"
+  }
+
+  # host_rule は set なので [0] で引けない
+  assert {
+    condition     = toset([for r in google_compute_url_map.https.host_rule : one(r.hosts)]) == toset(["adgrams.jp", "mcp.adgrams.jp"])
+    error_message = "URL map の host_rule を、app_host と mcp_host の 2 つに付けてください。"
+  }
+}

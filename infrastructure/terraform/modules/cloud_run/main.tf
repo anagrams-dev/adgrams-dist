@@ -1,5 +1,5 @@
-# Cloud Run の 3 つのサービス (docs/design/infrastructure.md の「cloud_run」)
-# 環境変数の名前の正は docs/design/README.md の「環境変数」。ローカルだけの切り替えや秘密は決して入れない (Cloud Run は K_SERVICE を入れるので、どれかがあればアプリは起動を止める)
+# Cloud Run の 3 つのサービス
+# ローカルだけの切り替えや秘密は決して入れない (Cloud Run は K_SERVICE を入れるので、どれかがあればアプリは起動を止める)
 locals {
   common_env = {
     APP_URL = var.app_url
@@ -70,7 +70,7 @@ locals {
       default_uri_disabled = var.use_lb
       iap_enabled          = false
       cpu                  = "1"
-      # アップロードの同時数をインスタンスごとに 2 にした見積もり (docs/design/mcp-tools.md の「アップロード」)
+      # アップロードの同時数をインスタンスごとに 2 にした見積もり
       memory      = "2Gi"
       timeout     = "900s"
       concurrency = 20

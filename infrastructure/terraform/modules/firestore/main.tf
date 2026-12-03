@@ -1,7 +1,7 @@
 locals {
   ttl_collections = toset(["oauth_states", "rate_limits", "upload_quotas", "stored_events", "inbox"])
 
-  # 単一項目の索引から外す項目 (暗号文・大きな項目を索引に入れない。docs/design/data-model.md の「索引」)
+  # 単一項目の索引から外す項目 (暗号文・大きな項目を索引に入れない)
   # 入れ子の項目は、親の map の設定を引き継ぐ
   unindexed_fields = {
     "media_apps.client_secret"        = { collection = "media_apps", field = "client_secret" }

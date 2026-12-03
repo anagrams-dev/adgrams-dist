@@ -1,5 +1,5 @@
 # モジュールの結線。すべてのモジュールに depends_on = [module.project_services] を付ける (API の有効化の前に作らない)
-# 依存の向きは lb → cloud_run・lb → dns だけにして、輪を作らない (lb は Cloud Run のサービスを名前で指す)
+# 依存の向きは lb → cloud_run だけにして、輪を作らない (lb は Cloud Run のサービスを名前で指す)
 provider "google" {
   project = var.project_id
   region  = var.region
@@ -173,17 +173,4 @@ module "cloud_run" {
 
   # 既定の形の Frontend は Cloud Run の IAP を使い、サービス エージェントが無いと IAP が断る
   depends_on = [module.project_services, google_project_service_identity.iap]
-}
-
-module "dns" {
-  source = "./modules/dns"
-  count  = local.use_lb ? 1 : 0
-
-  project_id                = var.project_id
-  app_host                  = local.app_host
-  mcp_host                  = local.mcp_host
-  lb_ip_address             = module.lb[0].ip_address
-  dns_authorization_records = module.lb[0].dns_authorization_records
-
-  depends_on = [module.project_services]
 }

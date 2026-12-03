@@ -9,12 +9,12 @@ output "region" {
 }
 
 output "app_url" {
-  description = "人向けの URL (IAP の後ろ)。domain があれば https://adgrams.{domain}、無ければ Frontend の run.app の URL"
+  description = "人向けの URL (IAP の後ろ)。app_domain があれば https://{app_domain}、無ければ Frontend の run.app の URL"
   value       = local.app_url
 }
 
 output "mcp_url" {
-  description = "claude.ai・Claude Code のコネクタに入れる MCP の URL。domain があれば https://mcp.adgrams.{domain}/mcp、無ければ MCP の run.app の URL の末尾に /mcp を付けたもの"
+  description = "claude.ai・Claude Code のコネクタに入れる MCP の URL。app_domain があれば https://mcp.{app_domain}/mcp、無ければ MCP の run.app の URL の末尾に /mcp を付けたもの"
   value       = "${local.mcp_base_url}/mcp"
 }
 
@@ -56,17 +56,13 @@ output "audit_bucket" {
   value       = module.logging.audit_bucket_id
 }
 
-output "dns_name_servers" {
-  description = "顧客の DNS に足す NS レコード (adgrams.{domain} の委任)。domain が無ければ空"
-  value       = local.use_lb ? module.dns[0].name_servers : []
-}
-
-output "dnssec_ds_records" {
-  description = "親のゾーンに足す DS レコード (DNSSEC を親からつなぐとき)。domain が無ければ空"
-  value       = local.use_lb ? module.dns[0].ds_records : []
+output "dns_records" {
+  description = "顧客の DNS に足す A レコード ({app_domain} と mcp.{app_domain} → ALB の IP。各要素は name・type・data)。app_domain が無ければ空"
+  # local.app_host は data.google_project に頼り、インストーラが ALB の IP だけを作る段 (-target) では値が決まらない
+  value = local.use_lb ? [for name in [var.app_domain, "mcp.${var.app_domain}"] : { name = name, type = "A", data = module.lb[0].ip_address }] : []
 }
 
 output "lb_ip_address" {
-  description = "ALB の IP。domain が無ければ null"
+  description = "ALB の IP。app_domain が無ければ null"
   value       = local.use_lb ? module.lb[0].ip_address : null
 }

@@ -1,12 +1,12 @@
 locals {
   project_number = data.google_project.this.number
-  use_lb         = var.domain != null
+  use_lb         = var.app_domain != null
   service_names  = { api = "adgrams-api", mcp = "adgrams-mcp", frontend = "adgrams-frontend" }
 
   # Cloud Run の決まった形の URL。サービスを作る前に分かるので、環境変数と FQDN ルールに使える
   run_hosts    = { for k, name in local.service_names : k => "${name}-${local.project_number}.${var.region}.run.app" }
-  app_host     = local.use_lb ? "adgrams.${var.domain}" : local.run_hosts.frontend
-  mcp_host     = local.use_lb ? "mcp.adgrams.${var.domain}" : local.run_hosts.mcp
+  app_host     = local.use_lb ? var.app_domain : local.run_hosts.frontend
+  mcp_host     = local.use_lb ? "mcp.${var.app_domain}" : local.run_hosts.mcp
   app_url      = "https://${local.app_host}"
   mcp_base_url = "https://${local.mcp_host}"
   api_host     = local.run_hosts.api

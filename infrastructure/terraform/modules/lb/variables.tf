@@ -14,12 +14,12 @@ variable "region" {
 }
 
 variable "app_host" {
-  description = "人向けのホスト名 (adgrams.{domain})。IAP の後ろの Frontend に送る"
+  description = "人向けのホスト名 ({app_domain})。IAP の後ろの Frontend に送る"
   type        = string
 }
 
 variable "mcp_host" {
-  description = "MCP のホスト名 (mcp.adgrams.{domain})"
+  description = "MCP のホスト名 (mcp.{app_domain})"
   type        = string
 }
 

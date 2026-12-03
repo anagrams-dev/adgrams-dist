@@ -13,7 +13,7 @@ locals {
     "storage.googleapis.com",
     "artifactregistry.googleapis.com",
     "certificatemanager.googleapis.com",
-    "dns.googleapis.com",
+    "dns.googleapis.com", # ゾーンは作らないが、FQDN ルールを本物で確かめたのはこの API を有効にした形だけなので残す (外せるかは要確認)
     "iap.googleapis.com",
   ]
 

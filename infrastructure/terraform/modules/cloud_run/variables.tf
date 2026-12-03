@@ -49,7 +49,7 @@ variable "subnet_ids" {
 }
 
 variable "app_url" {
-  description = "人向けの URL (独自ドメインの形は https://adgrams.{domain}、既定の形は Frontend の run.app の URL)。APP_URL"
+  description = "人向けの URL (独自ドメインの形は https://{app_domain}、既定の形は Frontend の run.app の URL)。APP_URL"
   type        = string
 }
 
@@ -64,7 +64,7 @@ variable "api_url" {
 }
 
 variable "mcp_base_url" {
-  description = "MCP の URL の基 (独自ドメインの形は https://mcp.adgrams.{domain}、既定の形は MCP の run.app の URL。path なし)。MCP_BASE_URL と、Frontend の MCP_URL ({mcp_base_url}/mcp)"
+  description = "MCP の URL の基 (独自ドメインの形は https://mcp.{app_domain}、既定の形は MCP の run.app の URL。path なし)。MCP_BASE_URL と、Frontend の MCP_URL ({mcp_base_url}/mcp)"
   type        = string
 
   validation {
