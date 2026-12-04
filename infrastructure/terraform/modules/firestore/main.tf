@@ -1,5 +1,5 @@
 locals {
-  ttl_collections = toset(["oauth_states", "rate_limits", "upload_quotas", "stored_events", "inbox"])
+  ttl_collections = toset(["oauth_states", "rate_limits", "upload_quotas", "stored_events"])
 
   # 単一項目の索引から外す項目 (暗号文・大きな項目を索引に入れない)
   # 入れ子の項目は、親の map の設定を引き継ぐ
@@ -10,7 +10,6 @@ locals {
     "media_connections.access_token"  = { collection = "media_connections", field = "access_token" }
     "oauth_states.code_verifier"      = { collection = "oauth_states", field = "code_verifier" }
     "stored_events.event_body"        = { collection = "stored_events", field = "event_body" }
-    "stored_events.context"           = { collection = "stored_events", field = "context" }
   }
 }
 
@@ -21,7 +20,7 @@ resource "google_firestore_database" "this" {
   location_id = var.location
   type        = "FIRESTORE_NATIVE"
 
-  # 悲観的な排他: fastship-firestore の UnitOfWork が、読んだ文書をコミットまで握る前提
+  # 悲観的な排他: backend の FirestoreUnitOfWork (src/common) が、読んだ文書をコミットまで握る前提
   concurrency_mode                  = "PESSIMISTIC"
   point_in_time_recovery_enablement = "POINT_IN_TIME_RECOVERY_ENABLED"
   delete_protection_state           = "DELETE_PROTECTION_ENABLED"
