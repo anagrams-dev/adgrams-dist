@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ADgrams のインストーラ。配布物を展開したフォルダで、Cloud Shell から ./installer/adgrams <コマンド> と実行する
+# ADgrams のインストーラ。Cloud Shell で、ランチャ (~/bin/adgrams) が署名を確かめて展開した後に、引数をそのまま渡して動かす
 set -euo pipefail
 # plan のファイルには state の値が入るので、作るファイルを本人だけが読めるようにする
 umask 077
@@ -28,11 +28,10 @@ usage() {
 
 コマンド:
   install    建てる。独自ドメインの形では、顧客の DNS に A レコードを足した後に、もう一度実行して続きを進める (入れた版と同じ版の配布物だけ)
-  update     この配布物の版に更新する (新しい版の配布物を展開し、その中の installer/adgrams で実行する。版を替えるのは update だけ)
-  uninstall  プロジェクトごと消す (--project が要る。端末で、プロジェクト ID を打ち直して確かめる)
+  update     この配布物の版に更新する (版を替えるのは update だけ。ランチャの --version=<版> で版を決める)
   diagnose   秘密と業務のデータを除いた診断の情報を、いまのフォルダの adgrams-diagnose-<UTC の時刻>.txt に書き出す
 
---project を付けないときは、gcloud で選んでいるプロジェクトを使う (uninstall を除く)。
+--project を付けないときは、gcloud で選んでいるプロジェクトを使う。
 EOF
 }
 
@@ -75,12 +74,6 @@ cmd_update() {
   update_run
 }
 
-cmd_uninstall() {
-  require_cmd gcloud jq
-  mkdir -p "${WORK_DIR}"
-  uninstall_run
-}
-
 cmd_diagnose() {
   require_cmd gcloud jq
   mkdir -p "${WORK_DIR}"
@@ -88,7 +81,7 @@ cmd_diagnose() {
 }
 
 main() {
-  local command="${1:-}" project_given=0
+  local command="${1:-}"
   if [ "$#" -gt 0 ]; then shift; fi
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -106,12 +99,11 @@ main() {
     esac
     # 空の値を、gcloud で選んでいるプロジェクトに読み替えない (思っていないプロジェクトを変えないため)
     [ -n "${PROJECT_ID}" ] || die "--project の値が空です。--project=<プロジェクト ID> の形で付けてください。"
-    project_given=1
     shift
   done
 
   case "${command}" in
-    install | update | uninstall | diagnose) ;;
+    install | update | diagnose) ;;
     -h | --help | help)
       usage
       return 0
@@ -127,10 +119,6 @@ main() {
       ;;
   esac
 
-  # 消すプロジェクトは、gcloud で選んでいるものではなく、はっきり指定させる
-  if [ "${command}" = uninstall ] && [ "${project_given}" -eq 0 ]; then
-    die "uninstall では、消すプロジェクトを --project=<プロジェクト ID> で指定してください。"
-  fi
   if [ -z "${PROJECT_ID}" ] && command -v gcloud >/dev/null 2>&1; then
     PROJECT_ID="$(gcloud config get-value project 2>/dev/null)" || PROJECT_ID=""
   fi
@@ -142,7 +130,6 @@ main() {
   case "${command}" in
     install) cmd_install ;;
     update) cmd_update ;;
-    uninstall) cmd_uninstall ;;
     diagnose) cmd_diagnose ;;
   esac
 }

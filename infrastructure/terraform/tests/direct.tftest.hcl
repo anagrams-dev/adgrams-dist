@@ -199,7 +199,7 @@ run "company_subdomain_as_app_domain_plans" {
   }
 }
 
-# group:・user: だけの IAP では会社のドメインが分からず、比べられない (脅威モデルの T25 の残る危険)
+# group:・user: だけの IAP では会社のドメインが分からず、比べられない (残る危険)
 run "app_domain_with_only_group_accessors_plans" {
   command = plan
 

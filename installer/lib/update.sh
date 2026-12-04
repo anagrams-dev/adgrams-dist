@@ -59,7 +59,7 @@ _update_swap_services() {
       --impersonate-service-account="${updater}"; then
       log_warn "adgrams-${name} を ${version} に替えられませんでした。"
       _update_report "${version}" "${region}" "${refs[@]}"
-      die "上のエラーを確かめてから、同じ配布物で ./installer/adgrams update --project=${PROJECT_ID} をもう一度実行してください。複製したイメージと差分の無い apply は飛ばし、3 つのサービスを ${version} にそろえ直します。"
+      die "上のエラーを確かめてから、同じ版で ~/bin/adgrams update --project=${PROJECT_ID} --version=${version} をもう一度実行してください。複製したイメージと差分の無い apply は飛ばし、3 つのサービスを ${version} にそろえ直します。"
     fi
   done
   log_info "3 つのサービスを ${version} にそろえました。"

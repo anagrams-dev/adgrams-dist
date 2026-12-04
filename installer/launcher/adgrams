@@ -1,0 +1,193 @@
+#!/usr/bin/env bash
+# ADgrams のランチャ。配布物を取り、置いた公開鍵で署名を確かめて展開し、中のインストーラに引数を渡す
+set -euo pipefail
+umask 077
+
+DIST_REPOSITORY="anagrams-dev/adgrams-dist"
+BUNDLES_DIR="${HOME}/adgrams-bundles"
+KEY_FILE="${BUNDLES_DIR}/release-signing-key.pub.pem"
+VERSION_RE='^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'
+TEMP_DIRS=()
+TEMP_DIR=""
+BUNDLE=""
+
+launcher_public_key() {
+  cat <<'KEY'
+-----BEGIN PUBLIC KEY-----
+MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE8TuuCA0eUGi6/lB+mWa5xT7J/rgl
+82+hC4If5R3NHVpCgZ87HJ/rqgzkWZqQk3cEVCakZUE4mh94xKDXtm23DA==
+-----END PUBLIC KEY-----
+KEY
+}
+
+say() { printf '%s\n' "$*" >&2; }
+die() {
+  say "エラー: $*"
+  exit 1
+}
+
+usage() {
+  cat >&2 <<'EOF'
+使い方: adgrams <コマンド> [--version=<版>] [--project=<プロジェクト ID>]
+
+コマンド:
+  install    建てる (独自ドメインの形で A レコードを足した後も、同じ版で続きを進める)
+  update     更新する。前の版に戻すときは --version=<戻す版> を付ける
+  diagnose   診断の情報を、いまのフォルダに書き出す
+  fetch      配布物を取って確かめ、展開したフォルダを出すだけ
+
+--version を省くと、配布用リポジトリの最新の版を使う。実行し直すときは、最初に出た版を --version=<その版> で付ける。
+~/adgrams-bundles に adgrams-<版>.zip と .sig があれば、取らずに使う。
+EOF
+}
+
+cleanup() {
+  if [ "${#TEMP_DIRS[@]}" -gt 0 ]; then rm -rf "${TEMP_DIRS[@]}"; fi
+  TEMP_DIRS=()
+}
+
+require_cmd() {
+  local cmd
+  for cmd in "$@"; do
+    command -v "${cmd}" >/dev/null 2>&1 || die "${cmd} が見つかりません。Cloud Shell で実行してください。"
+  done
+}
+
+stdin_is_terminal() {
+  [ -t 0 ]
+}
+
+# 置き場の中に一時のフォルダを作り、TEMP_DIR に入れる (mv が同じファイルシステムの中で済む)
+temp_dir() {
+  TEMP_DIR="$(mktemp -d "${BUNDLES_DIR}/.tmp.XXXXXX")"
+  TEMP_DIRS+=("${TEMP_DIR}")
+}
+
+# 初回だけ、契約の書類と見比べてから置く。置いた公開鍵は上書きしない
+ensure_key() {
+  local mine saved digest answer
+  mine="$(launcher_public_key | openssl pkey -pubin 2>/dev/null)" || die "このランチャの公開鍵を読めません。手順書のブロックを貼り直してください。"
+  mkdir -p "${BUNDLES_DIR}"
+  if [ -e "${KEY_FILE}" ]; then
+    saved="$(openssl pkey -pubin -in "${KEY_FILE}" 2>/dev/null)" || saved=""
+    if [ -z "${saved}" ] || [ "${saved}" != "${mine}" ]; then
+      die "置いた公開鍵 (${KEY_FILE}) が、このランチャの公開鍵と違うか、読めません。鍵を替えたと契約の書類で知らされたときだけ、${KEY_FILE} を消してから実行し直してください。それ以外は、アナグラムに知らせてください。"
+    fi
+    return 0
+  fi
+  digest="$(launcher_public_key | openssl pkey -pubin -outform DER | openssl dgst -sha256)"
+  say "配布物の署名を確かめる公開鍵のフィンガープリント (SHA-256):"
+  say "  ${digest##*= }"
+  stdin_is_terminal || die "フィンガープリントの確かめは、端末で答えてください。標準入力が端末ではありません (パイプなどで動かしています)。"
+  say "契約の書類のフィンガープリントと同じなら yes と打ってください (違えば、何も置かずに止まります。アナグラムに知らせてください):"
+  answer=""
+  read -r answer || true
+  [ "${answer}" = yes ] || die "yes ではないので、公開鍵を置かずに止まります。"
+  temp_dir
+  printf '%s\n' "${mine}" >"${TEMP_DIR}/key.pem"
+  mv "${TEMP_DIR}/key.pem" "${KEY_FILE}"
+  say "公開鍵を ${KEY_FILE} に置きました。次からは、この公開鍵で確かめます。"
+}
+
+latest_version() {
+  local url version
+  url="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/${DIST_REPOSITORY}/releases/latest")" ||
+    die "配布用リポジトリの最新の版を読めません。通信を確かめるか、--version=<版> を付けてください。"
+  version="${url##*/}"
+  [[ "${version}" =~ ${VERSION_RE} ]] ||
+    die "配布用リポジトリの最新の版を読めません (${url})。--version=<版> を付けてください。"
+  printf '%s\n' "${version}"
+}
+
+verify() {
+  openssl dgst -sha256 -verify "${KEY_FILE}" -signature "$2" "$1" >&2
+}
+
+# fetch_bundle <版>: 確かめた zip を展開し、そのフォルダを BUNDLE に入れる
+fetch_bundle() {
+  local version="$1" zip sig dir base unpacked
+  zip="${BUNDLES_DIR}/adgrams-${version}.zip"
+  sig="${zip}.sig"
+  if [ -f "${zip}" ] && [ -f "${sig}" ]; then
+    say "${zip} と .sig があるので、取らずに使います。"
+    verify "${zip}" "${sig}" ||
+      die "${zip} の署名を確かめられません。展開しません。zip と .sig を消して、アナグラムに知らせてください。"
+  else
+    say "ADgrams ${version} の配布物を取ります。"
+    temp_dir
+    dir="${TEMP_DIR}"
+    base="https://github.com/${DIST_REPOSITORY}/releases/download/${version}"
+    if ! curl -fsSL -o "${dir}/bundle.zip" "${base}/adgrams-${version}.zip" ||
+      ! curl -fsSL -o "${dir}/bundle.zip.sig" "${base}/adgrams-${version}.zip.sig"; then
+      die "ADgrams ${version} の配布物を取れません。版と通信を確かめてください。GitHub につながらないときは、アナグラムから受け取った zip と .sig を ~/adgrams-bundles に置いてください。"
+    fi
+    verify "${dir}/bundle.zip" "${dir}/bundle.zip.sig" ||
+      die "取った配布物の署名を確かめられません。展開しません。アナグラムに知らせてください。"
+    mv "${dir}/bundle.zip.sig" "${sig}"
+    mv "${dir}/bundle.zip" "${zip}"
+  fi
+  # 前に展開したフォルダが変わっていても使わないように、毎回展開し直す
+  temp_dir
+  dir="${TEMP_DIR}"
+  unzip -q "${zip}" -d "${dir}" || die "${zip} を展開できません。"
+  unpacked="${dir}/adgrams-${version}"
+  [ -x "${unpacked}/installer/adgrams" ] || die "${zip} に adgrams-${version}/installer/adgrams がありません。"
+  rm -rf "${BUNDLES_DIR:?}/adgrams-${version}"
+  mv "${unpacked}" "${BUNDLES_DIR}/adgrams-${version}"
+  BUNDLE="${BUNDLES_DIR}/adgrams-${version}"
+}
+
+main() {
+  local command="${1:-}" version="" version_given=0 arg
+  local -a args=()
+  case "${command}" in
+    "")
+      usage
+      exit 2
+      ;;
+    -h | --help | help)
+      usage
+      return 0
+      ;;
+  esac
+  shift
+  # 前のランチャでも新しい版のインストーラが動くように、--version のほかは手を付けずに渡す
+  for arg in "$@"; do
+    case "${arg}" in
+      --version=*)
+        version="${arg#--version=}"
+        version_given=1
+        ;;
+      *) args+=("${arg}") ;;
+    esac
+  done
+  # 空の値を、最新の版に読み替えない (前の版に戻すつもりの update が、上げてしまわないように)
+  if [ "${version_given}" -eq 1 ] && [ -z "${version}" ]; then
+    die "--version の値が空です。--version=<版> (例 v0.2.1) の形で付けてください。"
+  fi
+  if [ -n "${version}" ] && [[ ! "${version}" =~ ${VERSION_RE} ]]; then
+    die "--version の値が版の形 (例 v0.2.1) ではありません: ${version}"
+  fi
+
+  require_cmd curl openssl unzip
+  # 置き場の版のフォルダは実行のたびに作り直すので、その中にいたら、消えたフォルダで動かないように先に移る
+  case "${PWD}/" in "${BUNDLES_DIR}/adgrams-"*)
+    cd "${HOME}"
+    say "版のフォルダは作り直すので、${HOME} に移ってから動かします (診断のファイルも ${HOME} にできます)。"
+    ;;
+  esac
+  trap cleanup EXIT
+  ensure_key
+  if [ -z "${version}" ]; then version="$(latest_version)"; fi
+  say "ADgrams ${version} を使います。実行し直すときは --version=${version} を付けてください (途中で新しい版が出ても、版がずれないように)。"
+  fetch_bundle "${version}"
+  cleanup
+  if [ "${command}" = fetch ]; then
+    printf '%s\n' "${BUNDLE}"
+    return 0
+  fi
+  exec "${BUNDLE}/installer/adgrams" "${command}" "${args[@]}"
+}
+
+# テストは読み込んで関数を差し替える
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then main "$@"; fi

@@ -270,7 +270,7 @@ resource "google_compute_url_map" "https" {
   name        = "adgrams"
   description = "{app_domain} → Frontend、mcp.{app_domain} → MCP。知らないホスト名は {app_domain} に送り、どちらのバックエンドにも届けない"
 
-  # 知らないホスト名 (IP を直に指すものを含む) はバックエンドに届けず、人向けのホストに送る (脅威モデルの T8)
+  # 知らないホスト名 (IP を直に指すものを含む) はバックエンドに届けず、人向けのホストに送る
   # https_redirect は書かない (TargetHttpsProxy の URL map には使えない)
   default_url_redirect {
     host_redirect = var.app_host

@@ -130,7 +130,7 @@ _version_check_existing_services() {
     image="$(jq -r '.spec.template.spec.containers[0].image // empty' <<<"${json}" 2>/dev/null)" || image=""
     if [ "${image}" != "${want}" ]; then
       rm -f "${error_file}"
-      die "入れた版の記録 ($(_deployed_url)) が無いのに、adgrams-${name} が、この配布物 (${bundle}) とは別のイメージ (${image:-不明}) で動いています。install はサービスのイメージを替えないので、版がずれます。このフォルダで ./installer/adgrams update --project=${PROJECT_ID} を実行し、版を打って ${bundle} にそろえてください。"
+      die "入れた版の記録 ($(_deployed_url)) が無いのに、adgrams-${name} が、この配布物 (${bundle}) とは別のイメージ (${image:-不明}) で動いています。install はサービスのイメージを替えないので、版がずれます。~/bin/adgrams update --project=${PROJECT_ID} --version=${bundle} を実行し、版を打って ${bundle} にそろえてください。"
     fi
   done
   rm -f "${error_file}"
@@ -149,8 +149,8 @@ version_check_install() {
   order="$(version_compare "${bundle}" "${deployed}")" || die "版を比べられません。"
   case "${order}" in
     0) ;;
-    1) die "この配布物の版 (${bundle}) は、プロジェクト ${PROJECT_ID} に入れた版 (${deployed}) より新しいので、install しません。install はサービスのイメージを替えないので、Terraform とイメージの版がずれます。${bundle} に上げるときは、このフォルダで ./installer/adgrams update --project=${PROJECT_ID} を実行してください。" ;;
-    *) die "この配布物の版 (${bundle}) は、プロジェクト ${PROJECT_ID} に入れた版 (${deployed}) より古いので、install しません。最後に install・update した版 (${deployed}) のフォルダで実行してください。前の版に戻すときは、戻す版のフォルダで ./installer/adgrams update --project=${PROJECT_ID} を実行します。" ;;
+    1) die "この配布物の版 (${bundle}) は、プロジェクト ${PROJECT_ID} に入れた版 (${deployed}) より新しいので、install しません。install はサービスのイメージを替えないので、Terraform とイメージの版がずれます。${bundle} に上げるときは、~/bin/adgrams update --project=${PROJECT_ID} --version=${bundle} を実行してください。" ;;
+    *) die "この配布物の版 (${bundle}) は、プロジェクト ${PROJECT_ID} に入れた版 (${deployed}) より古いので、install しません。最後に install・update した版で実行してください (~/bin/adgrams install --project=${PROJECT_ID} --version=${deployed})。前の版に戻すときは、~/bin/adgrams update --project=${PROJECT_ID} --version=${bundle} を実行します。" ;;
   esac
 }
 

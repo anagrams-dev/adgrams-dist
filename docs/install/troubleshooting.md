@@ -4,7 +4,7 @@
 
 ## インストーラが止まった
 
-出た文を下の表で探し、直してから**同じコマンドを実行し直す**。何度実行しても同じ結果になる。
+出た文を下の表で探し、直してから**同じ版で** (最初に出た `ADgrams <版> を使います` の版を `--version=<その版>` で付けて) 実行し直す。何度実行しても同じ結果になる。
 
 | 出た文 | すること |
 |---|---|
@@ -24,24 +24,24 @@
 | IPv6 で Google の API (logging.googleapis.com) につながらず、インストーラが IPv6 を止められませんでした | インストーラは Cloud Shell では IPv6 を自分で止めて進む。Cloud Shell の外で実行したときと、`sudo` が無い・パスワードを求める・設定が効かないとき、[診断](#診断) (手元を変えないので止めない) では止まる。`sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1` を実行してから、実行し直す |
 | Google の API (logging.googleapis.com) に、IPv4 でも IPv6 でもつながりません | Cloud Shell のネットワークを確かめる。Cloud Shell を開き直してから ([Cloud Shell が切れた](#cloud-shell-が切れた))、実行し直す |
 | plan を作れません・apply が失敗しました | 上に出た Terraform のエラーを直す |
-| 証明書が効きません (独自ドメインのときだけ) | [2.6](custom-domain.md#26-a-レコードを足す) の `dig` (2 つの名前の A が ALB の IP だけを指すか) と、`dig @8.8.8.8 +short AAAA <ADgrams のドメイン>` (`mcp.` の名前も。AAAA が無いか) と、CAA (2.6 の 3。親のドメインの CAA が発行元を許しているか) と、`gcloud certificate-manager certificates list --project="${PROJECT_ID}"` の状態を見る |
-| この配布物の版 (…) は、…に入れた版 (…) より古いので、install しません | 最後に install・update した版のフォルダで実行し直す。戻すなら [前の版に戻す](README.md#前の版に戻す) |
-| この配布物の版 (…) は、…に入れた版 (…) より新しいので、install しません | 版を上げるのは [更新](README.md#更新) の update |
-| 入れた版の記録 (…) が無いのに、adgrams-… が、この配布物 (…) とは別のイメージ (…) で動いています | そのフォルダで update を実行し、求められた版を打つ |
+| 証明書が効きません (独自ドメインのときだけ) | `dig @8.8.8.8 +short A <ADgrams のドメイン>` (`mcp.` の名前も。ALB の IP だけを指すか) と、`dig @8.8.8.8 +short AAAA <ADgrams のドメイン>` (`mcp.` の名前も。AAAA が無いか) と、CAA (親のドメインの CAA が発行元 `pki.goog`・`letsencrypt.org` を許しているか) と、`gcloud certificate-manager certificates list --project="${PROJECT_ID}"` の状態を見る |
+| この配布物の版 (…) は、…に入れた版 (…) より古いので、install しません | 最後に install・update した版を `--version=<版>` で付けて実行し直す。戻すなら [前の版に戻す](README.md#前の版に戻す) |
+| この配布物の版 (…) は、…に入れた版 (…) より新しいので、install しません | 版を上げるのは [更新](README.md#更新) の update。版を上げずに install し直すなら、入れた版を `--version=<版>` で付ける |
+| 入れた版の記録 (…) が無いのに、adgrams-… が、この配布物 (…) とは別のイメージ (…) で動いています | 出た文の update のコマンドを実行し、求められた版を打つ |
 | Cloud Run のサービス adgrams-… があるかを確かめられません・Cloud Run の API が有効かを確かめられません | 上に出た gcloud のエラー (権限・ネットワーク) を直す |
 | 入れた版の記録 (…) の版 (…) を読めません | 続けない。[診断](#診断) のファイルを付けて、アナグラムに知らせる |
 | Error acquiring the state lock | [state のロックを外す](#state-のロックを外す) |
 | Terraform の出力 … を読めません | `terraform output` が空か、https の URL でない。plan・apply が最後まで通ったかを確かめ、上に出た Terraform のエラーを直してから実行し直す |
 | 動作確認が通りません (「送り元を絞っていない形では返らない答えです」を含む) | 既定の形と、送り元を絞っていない独自ドメインの形では、PRM と MCP が HTTP 403 を返さない。403 は Cloud Run の ingress や組織ポリシーなど、ADgrams の外の止め方が疑わしいので、[組織ポリシー](#組織ポリシー) と Cloud Run のログを見る。直したら実行し直す |
 | Terraform のフォルダに、Terraform が自動で読む入力値のファイルがあります | 配布物の `infrastructure/terraform` に置いた `terraform.tfvars` などを消す |
+| 置いた公開鍵 (…) が、このランチャの公開鍵と違うか、読めません | 鍵を替えたと契約の書類で知らされたときだけ、`rm ~/adgrams-bundles/release-signing-key.pub.pem` で消し、新しいブロック ([2.2](README.md#22-adgrams-コマンドを置く)) を貼ってから実行し直す。それ以外は続けず、アナグラムに知らせる |
+| … の署名を確かめられません。展開しません | 続けない。zip と `.sig` を消して、アナグラムに知らせる |
+| 配布用リポジトリの最新の版を読めません・… の配布物を取れません | 通信と版を確かめる。GitHub につながらないときは、アナグラムから受け取った zip と `.sig` を `~/adgrams-bundles` に置き、`--version=<版>` を付けて実行する |
+| adgrams: command not found・No such file or directory (`~/bin/adgrams`) | [2.2](README.md#22-adgrams-コマンドを置く) のブロックを貼り直す |
 
 ## Cloud Shell が切れた
 
-Cloud Shell を開き直し、止まったコマンドの版のフォルダに戻ってから、そのコマンドを実行し直す。`~/adgrams.env` の `VERSION` は、いま進めている版 (update の途中なら新しい版) にしておく。
-
-```bash
-source ~/adgrams.env && cd ~/adgrams-bundles/adgrams-${VERSION}
-```
+Cloud Shell を開き直し、[2.1](README.md#21-cloud-shell-を開く) の行 (`PROJECT_ID=…`) を貼ってから、止まったコマンドを実行し直す。途中で新しい版が出ていることがあるので、止まったときの版を `--version=<版>` で付ける (update の途中なら新しい版)。
 
 ## state のロックを外す
 
@@ -49,13 +49,14 @@ source ~/adgrams.env && cd ~/adgrams-bundles/adgrams-${VERSION}
 
 1. ほかの人が、いま install・update を実行していないことを確かめる (動いている実行のロックを外すと、state が壊れる)
 2. エラーの `Lock Info:` の `ID:` の値を控える
-3. 最後に install・update した版のフォルダで、`<ロックの ID>` を替えて貼る
+3. `<最後に install・update した版>` と `<ロックの ID>` を替えて貼る
 
 ```bash
-source installer/versions.env &&
+(cd ~/adgrams-bundles/adgrams-<最後に install・update した版> &&
+  source installer/versions.env &&
   TF_DATA_DIR=~/.adgrams/tfdata/"${PROJECT_ID}" \
     GOOGLE_IMPERSONATE_SERVICE_ACCOUNT="adgrams-deployer@${PROJECT_ID}.iam.gserviceaccount.com" \
-    ~/.adgrams/bin/terraform-"${TERRAFORM_VERSION}"/terraform -chdir=infrastructure/terraform force-unlock <ロックの ID>
+    ~/.adgrams/bin/terraform-"${TERRAFORM_VERSION}"/terraform -chdir=infrastructure/terraform force-unlock <ロックの ID>)
 ```
 
 4. 確かめを求められたら `yes` と打つ。外れたら、止まったコマンドを実行し直す
@@ -77,11 +78,11 @@ rm -f ~/adgrams-inputs.json &&
 nano ~/adgrams-inputs.json
 ```
 
-3. 戻して、最後に install・update を終えた版のフォルダで install を実行し直す (update が途中で止まったままなら、前の版のフォルダ。先に update を終えてもよい)
+3. `<最後に install・update を終えた版>` を替えて貼り、戻して install を実行し直す (update が途中で止まったままなら、前の版。先に update を終えてもよい)
 
 ```bash
 gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terraform.tfvars.json" &&
-  ./installer/adgrams install --project="${PROJECT_ID}"
+  ~/bin/adgrams install --project="${PROJECT_ID}" --version=<最後に install・update を終えた版>
 ```
 
  - 変更の一覧が出たら、確かめてから `yes` と打つ
@@ -92,9 +93,9 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 
 ### 後から変えられないもの
 
-`app_domain` は、この表に無い。形を変える手順は [形を後から変えるとき](custom-domain.md#形を後から変えるとき)。
+`app_domain` は、この表に無い。形を変える手順は [形を後から変えるとき](#形を後から変えるとき)。
 
-変えると、事前チェック・plan・apply のどこかで止まる (plan では「Instance cannot be destroyed」と出る)。誤ったまま作ったら、[アンインストール](README.md#アンインストール) して、別のプロジェクト ID で建て直すしかない。
+変えると、事前チェック・plan・apply のどこかで止まる (plan では「Instance cannot be destroyed」と出る)。誤ったまま作ったら、プロジェクトを削除して、別のプロジェクト ID で建て直すしかない。
 
 | 入力値 | いつから変えられないか |
 |---|---|
@@ -103,9 +104,18 @@ gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terra
 | `firestore_location`・`firestore_cmek`・`kms_protection_level` | 独自ドメインの形: 2 回目の install の後 (その前なら直せる)。既定の形: 1 回目の install で `yes` を打った後 (その前なら直せる) |
 | `audit_bucket_locked` | `true` にした後 |
 
+## 形を後から変えるとき
+
+[入力値を直す](#入力値を直す) で `app_domain` を変え、`install` を実行する。
+
+ - 既定から独自ドメインへ・別のドメインへ: A レコードのところで止まるので、出たとおりに DNS に足して、もう一度 `install` を実行する。別のドメインへ替えたときは、前の名前の A レコードを消す
+ - 独自ドメインから既定へ: `app_domain` を `null` にし (`mcp_allowed_source_ranges` を入れていたら `[]` にする)、`install` を実行する。その後、DNS の A レコード 2 つを消す (残すと、手放した IP を得た人がこの名前を名乗れる)
+ - 要約に「消す:」「作り直す:」の行が出てよい。名前がすべて `module.lb[0].` で始まるなら `yes` と打つ。既定から独自ドメインへのときだけは、`module.cloud_run.google_cloud_run_v2_service_iam_member.frontend_iap_invoker`・`module.cloud_run.google_iap_web_cloud_run_service_iam_member.accessors`・`module.cloud_run.google_iap_settings.frontend` で始まるものも消えてよい (ALB の IAP に替わる)。ほかの名前が出たら、打たずにアナグラムに知らせる
+ - URL が変わるので、媒体アプリ (Google・Meta・Yahoo) の redirect URI と、claude.ai・Claude Code のコネクタの MCP の URL を、新しい URL で登録し直す
+
 ## 管理者がいなくなったとき
 
-ADgrams の管理者が全員いなくなった (辞めた・止まった) とき、またはオンボーディングで入れたメールが誤っていて誰も管理者として入れないときは、クラウド管理者が Firestore を直して戻す。先に Firestore のデータアクセスの監査ログを有効にして、誰が直したかを残す (手順の細かいところは[要確認](unverified.md))。
+ADgrams の管理者が全員いなくなった (辞めた・止まった) とき、またはオンボーディングで入れたメールが誤っていて誰も管理者として入れないときは、クラウド管理者が Firestore を直して戻す。先に Firestore のデータアクセスの監査ログを有効にして、誰が直したかを残す。
 
  - 管理者にしたい人が利用者にいれば、`users/{sub}` の `is_admin` を `true` にする
  - 利用者がまだ 1 人もいなければ、`user_invitations` と `system/onboarding` を消す。次に画面を開いた人に、オンボーディングがまた出る
@@ -172,18 +182,20 @@ Firestore の一般に許す一覧の文書 (`general_write_lists/{媒体}`。�
 
 ## テストの環境で建てるとき
 
- - 独自ドメインの形: [2.7](custom-domain.md#27-2-回目の-install) の前に、既定の形: [2.5](README.md#25-install-する) の変更の一覧が出た後、`yes` を打たずに止めて、[入力値を直す](#入力値を直す) で `"kms_protection_level": "SOFTWARE"` と `"deletion_protection": false` を足す ([test.tfvars.json](../../infrastructure/terraform/examples/test.tfvars.json) と同じ)。既定の形は、足したら install を実行し直す (入力値はもう保存されている)。`yes` を打つと HSM と削除保護で建ち、`kms_protection_level` は後から変えられない
+ - [2.5](README.md#25-install-する) の変更の一覧が出た後 (独自ドメインの形は 2 回目の install で)、`yes` を打たずに止めて、[入力値を直す](#入力値を直す) で `"kms_protection_level": "SOFTWARE"` と `"deletion_protection": false` を足す ([test.tfvars.json](../../infrastructure/terraform/examples/test.tfvars.json) と同じ)。足したら install を実行し直す (入力値はもう保存されている)。`yes` を打つと HSM と削除保護で建ち、`kms_protection_level` は後から変えられない
  - `audit_bucket_locked` は `false` (既定) のままにする
  - 本物の広告アカウントを使うなら、テストでも独自ドメインの形にして `mcp_allowed_source_ranges` を絞る (既定の形は絞れない)
- - 終わったら、[アンインストール](README.md#アンインストール) でプロジェクトごと消す
+ - 終わったら、プロジェクトを削除する
 
 ## 診断
 
 アナグラムに問い合わせるときに付けるファイルを作る。クラウドのものは何も変えない。
 
 ```bash
-./installer/adgrams diagnose --project="${PROJECT_ID}"
+~/bin/adgrams diagnose --project="${PROJECT_ID}" --version=<最後に install・update した版>
 ```
+
+ - 版を付けると、`~/adgrams-bundles` に置いた zip を使う (GitHub につながらなくても動く)
 
  - 今のフォルダに `adgrams-diagnose-<時刻>.txt` ができる。Cloud Shell の「ダウンロード」で手元に落とし、アナグラムに送る
  - トークンや秘密鍵の形の値は消してあるが、ログの中のメールなどは残る。送る前に中を読む
