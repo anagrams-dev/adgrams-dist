@@ -15,8 +15,12 @@ _deploy_summary() {
     die "plan の要約を作れません。apply せずに止まります。"
   log_info ""
   log_info "${summary}"
+  _DEPLOY_CREATES=0
+  if [[ "${summary}" =~ 作る\ ([0-9]+) ]]; then _DEPLOY_CREATES="${BASH_REMATCH[1]}"; fi
   if [[ "${summary}" == *"作り直す: "* || "${summary}" == *"消す: "* ]]; then
-    log_warn "作り直すもの・消すものがあります。消えてよいものかを確かめてから、yes と打ってください。"
+    log_warn "作り直すもの・消すものがあります。消えてよいものかを確かめてから、yes と打ってください。分からなければ yes を打たずに止めて、アナグラムに知らせてください。"
+  else
+    log_info "作り直すもの・消すものはありません。"
   fi
 }
 
@@ -62,6 +66,8 @@ deploy_run() {
         log_info "apply しませんでした。何も変えていません。進めるときは、もう一度実行してください。"
         exit 1
       fi
+      # 初めての install は数十を作るので、待つ時間を出す (update は数分で終わる)
+      if [ "${_DEPLOY_CREATES:-0}" -ge 20 ]; then log_info "apply します。30 分ほどかかります。"; fi
       if ! tf apply -input=false "${plan}"; then
         rm -f "${plan}"
         die "apply が失敗しました。上の Terraform のエラーを確かめてから、もう一度実行してください。"

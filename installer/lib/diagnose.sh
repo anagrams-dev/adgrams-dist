@@ -86,12 +86,25 @@ _diagnose_deployed() {
   jq -r '"版: \(.version)", (.images // {} | to_entries[] | "\(.key): \(.value)")' "${WORK_DIR}/deployed-release.json"
 }
 
+# 診断は手元を変えずに見たままを残すので、IPv6 は止めない (止まれば、その理由が診断に出る)
+_diagnose_ipv6() {
+  ADGRAMS_IPV6_FIX=0 tf_check_ipv6
+  printf 'IPv6 で止まる形ではありません\n'
+}
+
+# install・update の終わりになりすましの権限を外すので、なりすまさずに roles/owner のまま state のバケットを読む。値 (秘密を含む) は出さず、terraform state list と同じ名前だけを出す
 _diagnose_terraform() {
-  # 診断は壊れたときに使うので、権限の反映を長くは待たない
-  ADGRAMS_IMPERSONATION_TIMEOUT="${ADGRAMS_IMPERSONATION_TIMEOUT:-30}"
-  # 診断は手元を変えずに見たままを残すので、IPv6 は止めない (止まれば、その理由が診断に出る)
-  ADGRAMS_IPV6_FIX=0 tf_init >&2
-  tf state list
+  local bucket="${PROJECT_ID}-adgrams-tfstate"
+  bucket_belongs_to_project "${bucket}" || {
+    printf 'gs://%s が、このプロジェクトのものではないか、ありません。\n' "${bucket}"
+    return 1
+  }
+  run_gcloud storage cat "gs://${bucket}/adgrams/default.tfstate" | jq -r '[.resources[]?
+    | ((if .module then .module + "." else "" end) + (if .mode == "data" then "data." else "" end) + .type + "." + .name) as $a
+    | .instances[]?
+    | if .index_key == null then $a
+      elif (.index_key | type) == "number" then "\($a)[\(.index_key)]"
+      else "\($a)[\"\(.index_key)\"]" end] | sort[]'
 }
 
 # 業務のデータ (監査の記録・リクエスト・ほかの項目) を持ち出さないように、時刻・サービス・message の先頭だけを抜く
@@ -117,7 +130,8 @@ _diagnose_collect() {
   _diagnose_section "有効な API" run_gcloud services list --enabled --format='value(config.name)'
   _diagnose_section "Cloud Run のサービス (状態・最新のリビジョン・動いているイメージ)" _diagnose_cloud_run "${region}"
   log_info "Terraform の state の一覧を読みます。"
-  _diagnose_section "terraform state list" _diagnose_terraform
+  _diagnose_section "Terraform が IPv6 で止まる形か" _diagnose_ipv6
+  _diagnose_section "Terraform の state にあるリソース (terraform state list と同じ名前)" _diagnose_terraform
   _diagnose_section "直近の ERROR のログ (時刻・サービス・jsonPayload.message の先頭 200 文字。新しい順に最大 50 件)" _diagnose_logs
   return 0
 }

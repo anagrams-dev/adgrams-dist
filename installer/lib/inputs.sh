@@ -272,14 +272,14 @@ inputs_collect() {
     else
       _inputs_ask project_id "ADgrams を建てるプロジェクトの ID" "" inputs_is_project_id "${_INPUTS_PROJECT_ID_MSG}"
     fi
-    _inputs_ask region "リージョン" asia-northeast1 inputs_is_region "${_INPUTS_REGION_MSG}"
-    _inputs_ask app_domain "独自ドメイン (画面は https://{ドメイン}、MCP は https://mcp.{ドメイン}。例 adgrams.example.com、専用に取ったドメインなら adgrams.jp。使わないなら空のまま Enter)" "" \
+    _inputs_ask region "リージョン (東京は asia-northeast1、大阪は asia-northeast2。後から変えられない)" asia-northeast1 inputs_is_region "${_INPUTS_REGION_MSG}"
+    _inputs_ask app_domain "独自ドメイン (決めていなければ空のまま Enter。入れると、画面は https://{ドメイン}、MCP は https://mcp.{ドメイン}。例 adgrams.example.com、専用に取ったドメインなら adgrams.jp)" "" \
       _inputs_is_optional_domain "${_INPUTS_APP_DOMAIN_ASK_MSG}"
-    _inputs_ask claude_ai "claude.ai のコネクタ用の OAuth クライアントの ID" "" inputs_is_client_id "${_INPUTS_CLAUDE_AI_MSG}"
+    _inputs_ask claude_ai "claude.ai のコネクタ用の OAuth クライアントの ID (Google Auth Platform の「クライアント」で作った「ADgrams コネクタ (claude.ai)」の ID。….apps.googleusercontent.com の形。secret は入れない)" "" inputs_is_client_id "${_INPUTS_CLAUDE_AI_MSG}"
     _inputs_ask claude_code "Claude Code のコネクタ用の OAuth クライアントの ID (使わないなら空のまま Enter)" "" \
       _inputs_is_optional_client_id "${_INPUTS_CLAUDE_CODE_MSG}"
     runner_domain="$(_inputs_runner_domain)"
-    _inputs_ask_list accessors "ADgrams を使う会社のドメイン (カンマで複数。人やグループを直に入れるなら user:・group: で始める)" \
+    _inputs_ask_list accessors "ADgrams を使う人の Google アカウントのドメイン (メールアドレスの @ より後ろ。会社のサイトのドメインと違うことがある。カンマで複数。人やグループを直に入れるなら user:・group: で始める)" \
       _inputs_is_accessor_answer "${_INPUTS_ACCESSOR_ASK_MSG}" 1 1000 \
       "会社のドメインを、1 つ以上入れてください (いないと、誰も管理画面に入れません)。" "${runner_domain}"
     accessors="$(jq -c 'map(if test(":") then . else "domain:" + . end)' <<<"${accessors}")"

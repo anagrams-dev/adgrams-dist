@@ -57,15 +57,18 @@ cmd_install() {
   deploy_run
   deployed_release_save
   smoke_run
-  log_info ""
-  local app_url mcp_url
+  local app_url mcp_url member updater="adgrams-updater@${PROJECT_ID}.iam.gserviceaccount.com"
   app_url="$(_smoke_output app_url)"
   mcp_url="$(_smoke_output mcp_url)"
+  member="$(base_runner_member)"
+  finish_revoke_impersonation "${member}" "$(tf_deployer)" "${updater}"
+  log_info ""
   log_info "インストールが終わりました。"
   log_info "  画面の URL: ${app_url}"
   log_info "  claude.ai・Claude Code のコネクタに入れる MCP の URL: ${mcp_url}"
-  # 開くまでの間は、IAP を通る社員の誰でも先に管理者を決められる
-  log_info "画面の URL をすぐに開いて、最初の管理者を決めてください (オンボーディング)。"
+  finish_next_steps "${app_url}" "${mcp_url}"
+  finish_check
+  finish_other_impersonators "${member}" "$(tf_deployer)" "${updater}"
 }
 
 cmd_update() {
@@ -119,12 +122,19 @@ main() {
       ;;
   esac
 
+  local from_gcloud=0
   if [ -z "${PROJECT_ID}" ] && command -v gcloud >/dev/null 2>&1; then
     PROJECT_ID="$(gcloud config get-value project 2>/dev/null)" || PROJECT_ID=""
+    from_gcloud=1
   fi
   # バケットの名前 (gs://<プロジェクト ID>-adgrams-…) に入るので、形の違うものを通さない
   if [ -n "${PROJECT_ID}" ] && ! inputs_is_project_id "${PROJECT_ID}"; then
     die "プロジェクト ID の形ではありません: ${PROJECT_ID}"
+  fi
+  # Cloud Shell は、開いた後にコンソールでプロジェクトを替えても前のプロジェクトのままなので、ほかの ADgrams を変えないよう確かめる
+  if [ "${from_gcloud}" -eq 1 ] && [ -n "${PROJECT_ID}" ] && [ "${command}" != diagnose ]; then
+    confirm "Cloud Shell で選んでいるプロジェクト ${PROJECT_ID} に ${command} します。違うプロジェクトなら、yes を打たずに止めて、--project=<プロジェクト ID> を付けて実行し直してください。" ||
+      die "止めました。何も変えていません。"
   fi
 
   case "${command}" in

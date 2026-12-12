@@ -146,6 +146,7 @@ dns_run() {
   for i in "${!names[@]}"; do
     log_info "  ${names[i]}: $(_dns_join "${answers[i]}" "(無い)")"
   done
-  log_info "足してから、もう一度 adgrams install を実行してください (反映に数分から数時間かかることがあります)。"
+  log_info "足して反映してから (数分から数時間かかることがあります)、次のコマンドで続きを進めてください。2 回目は何も聞かれず、証明書を待つので最大 1 時間ほどかかります。"
+  log_info "  ~/bin/adgrams install --project=${PROJECT_ID} --version=$(release_version)"
   exit 0
 }

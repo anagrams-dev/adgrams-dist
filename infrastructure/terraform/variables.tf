@@ -112,7 +112,7 @@ variable "audit_retention_days" {
 }
 
 variable "audit_bucket_locked" {
-  description = "監査ログバケットの保持をロックする。元に戻せない。インストーラは聞かないので、本番は入力値の terraform.tfvars.json で true にする"
+  description = "監査ログバケットの保持をロックする。元に戻せない。false のままなら、install・update の終わりに本番の点検の注意を出す"
   type        = bool
   default     = false
 }

@@ -95,6 +95,9 @@ update_run() {
   _update_swap_services "${version}" "${region}"
   deployed_release_save
   smoke_run
+  finish_revoke_impersonation "${member}" "$(tf_deployer)" "${updater}"
   log_info ""
   log_info "${version} への更新が終わりました。"
+  finish_check
+  finish_other_impersonators "${member}" "$(tf_deployer)" "${updater}"
 }

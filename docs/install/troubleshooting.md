@@ -12,9 +12,9 @@
 | domain は使いません (事前チェックか「入力値の形が違います」の上に出る) | 前の版の入力値。[入力値を直す](#入力値を直す) で `"domain"` を消し、`"app_domain"` に、画面のドメイン (前の `domain` が `example.com` なら `adgrams.example.com`) を入れる。`"domain": null` だけなら止まらない |
 | app_domain に、IAP を通す会社のドメイン … と同じ値が入っています | 会社のドメインそのものは使えない。`adgrams.<会社のドメイン>` のようなサブドメインか、ADgrams のために取ったドメインにする (保存した入力値なら [入力値を直す](#入力値を直す) で直す。問いに答えて止まったなら、install を実行し直して答え直す) |
 | … の権限がありません | 実行する人に、このプロジェクトの `roles/owner` を付ける (グループからでもよい) |
-| 課金が有効ではありません | [2.3](README.md#23-プロジェクトを作る) の `gcloud billing projects link` を実行する |
+| 課金が有効ではありません | コンソールの [お支払い](https://console.cloud.google.com/billing/linkedaccount) で、プロジェクトに請求先アカウントをつなぐ |
 | 組織ポリシー … | 組織の管理者に [組織ポリシー](#組織ポリシー) の表を見せ、このプロジェクトの例外を頼む |
-| バケット … は、プロジェクト … のものではありません | 同じ名前のバケットを、ほかの人が先に作っている。別のプロジェクト ID で [2.3](README.md#23-プロジェクトを作る) からやり直す |
+| バケット … は、プロジェクト … のものではありません | 同じ名前のバケットを、ほかの人が先に作っている。別のプロジェクト ID で [2.0](README.md#20-プロジェクトを作る) からやり直す |
 | バケット … の持ち主を確かめられません | 上に出た gcloud のエラー (権限・ネットワーク) を直す |
 | … の A レコードを問い合わせられませんでした (dig が失敗しました。独自ドメインのときだけ) | Cloud Shell から `8.8.8.8` に DNS で届くかを確かめる |
 | Terraform の出力 lb_ip_address (ALB の IP) を読めません | 1 回目の install の ALB の IP の apply が通ったかを、上に出た Terraform のエラーで確かめ、実行し直す |
@@ -24,7 +24,7 @@
 | IPv6 で Google の API (logging.googleapis.com) につながらず、インストーラが IPv6 を止められませんでした | インストーラは Cloud Shell では IPv6 を自分で止めて進む。Cloud Shell の外で実行したときと、`sudo` が無い・パスワードを求める・設定が効かないとき、[診断](#診断) (手元を変えないので止めない) では止まる。`sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1` を実行してから、実行し直す |
 | Google の API (logging.googleapis.com) に、IPv4 でも IPv6 でもつながりません | Cloud Shell のネットワークを確かめる。Cloud Shell を開き直してから ([Cloud Shell が切れた](#cloud-shell-が切れた))、実行し直す |
 | plan を作れません・apply が失敗しました | 上に出た Terraform のエラーを直す |
-| 証明書が効きません (独自ドメインのときだけ) | `dig @8.8.8.8 +short A <ADgrams のドメイン>` (`mcp.` の名前も。ALB の IP だけを指すか) と、`dig @8.8.8.8 +short AAAA <ADgrams のドメイン>` (`mcp.` の名前も。AAAA が無いか) と、CAA (親のドメインの CAA が発行元 `pki.goog`・`letsencrypt.org` を許しているか) と、`gcloud certificate-manager certificates list --project="${PROJECT_ID}"` の状態を見る |
+| 証明書が効きません (独自ドメインのときだけ) | `dig @8.8.8.8 +short A <ADgrams のドメイン>` (`mcp.` の名前も。ALB の IP だけを指すか) と、`dig @8.8.8.8 +short AAAA <ADgrams のドメイン>` (`mcp.` の名前も。AAAA が無いか) と、CAA (親のドメインの CAA が発行元 `pki.goog`・`letsencrypt.org` を許しているか) と、`gcloud certificate-manager certificates list` の状態を見る |
 | この配布物の版 (…) は、…に入れた版 (…) より古いので、install しません | 最後に install・update した版を `--version=<版>` で付けて実行し直す。戻すなら [前の版に戻す](README.md#前の版に戻す) |
 | この配布物の版 (…) は、…に入れた版 (…) より新しいので、install しません | 版を上げるのは [更新](README.md#更新) の update。版を上げずに install し直すなら、入れた版を `--version=<版>` で付ける |
 | 入れた版の記録 (…) が無いのに、adgrams-… が、この配布物 (…) とは別のイメージ (…) で動いています | 出た文の update のコマンドを実行し、求められた版を打つ |
@@ -34,42 +34,58 @@
 | Terraform の出力 … を読めません | `terraform output` が空か、https の URL でない。plan・apply が最後まで通ったかを確かめ、上に出た Terraform のエラーを直してから実行し直す |
 | 動作確認が通りません (「送り元を絞っていない形では返らない答えです」を含む) | 既定の形と、送り元を絞っていない独自ドメインの形では、PRM と MCP が HTTP 403 を返さない。403 は Cloud Run の ingress や組織ポリシーなど、ADgrams の外の止め方が疑わしいので、[組織ポリシー](#組織ポリシー) と Cloud Run のログを見る。直したら実行し直す |
 | Terraform のフォルダに、Terraform が自動で読む入力値のファイルがあります | 配布物の `infrastructure/terraform` に置いた `terraform.tfvars` などを消す |
-| 置いた公開鍵 (…) が、このランチャの公開鍵と違うか、読めません | 鍵を替えたと契約の書類で知らされたときだけ、`rm ~/adgrams-bundles/release-signing-key.pub.pem` で消し、新しいブロック ([2.2](README.md#22-adgrams-コマンドを置く)) を貼ってから実行し直す。それ以外は続けず、アナグラムに知らせる |
+| 置いた公開鍵 (…) が、このランチャの公開鍵と違うか、読めません | 鍵を替えたと契約の書類で知らされたときだけ、`rm ~/adgrams-bundles/release-signing-key.pub.pem` で消し、新しいブロック ([2.2](README.md#22-adgrams-コマンドをインストール)) を貼ってから実行し直す。それ以外は続けず、アナグラムに知らせる |
 | … の署名を確かめられません。展開しません | 続けない。zip と `.sig` を消して、アナグラムに知らせる |
 | 配布用リポジトリの最新の版を読めません・… の配布物を取れません | 通信と版を確かめる。GitHub につながらないときは、アナグラムから受け取った zip と `.sig` を `~/adgrams-bundles` に置き、`--version=<版>` を付けて実行する |
-| adgrams: command not found・No such file or directory (`~/bin/adgrams`) | [2.2](README.md#22-adgrams-コマンドを置く) のブロックを貼り直す |
+| adgrams: command not found・No such file or directory (`~/bin/adgrams`) | [2.2](README.md#22-adgrams-コマンドをインストール) のブロックを貼り直す |
 
 ## Cloud Shell が切れた
 
-Cloud Shell を開き直し、[2.1](README.md#21-cloud-shell-を開く) の行 (`PROJECT_ID=…`) を貼ってから、止まったコマンドを実行し直す。途中で新しい版が出ていることがあるので、止まったときの版を `--version=<版>` で付ける (update の途中なら新しい版)。
+[2.1](README.md#21-cloud-shell-を開く) のとおりに Cloud Shell を開き直し、止まったコマンドを実行し直す。途中で新しい版が出ていることがあるので、止まったときの版を `--version=<版>` で付ける (update の途中なら新しい版)。
 
 ## state のロックを外す
 
 `Error acquiring the state lock` で止まったときに行う。
 
-1. ほかの人が、いま install・update を実行していないことを確かめる (動いている実行のロックを外すと、state が壊れる)
+1. ほかの人が、いま install・update を実行していないことを確かめる (動いている実行のロックを外すと、state が壊れる)。下のコマンドは最初にプロジェクトを出すので、止まった実行のプロジェクトか確かめる
 2. エラーの `Lock Info:` の `ID:` の値を控える
-3. `<最後に install・update した版>` と `<ロックの ID>` を替えて貼る
+3. 止まった実行をした人とは別の人が外すときは、先に、自分が `adgrams-deployer` になりすませるようにする。反映に数分かかることがあるので、4 で権限が無いと出たら、数分待って貼り直す
 
 ```bash
-(cd ~/adgrams-bundles/adgrams-<最後に install・update した版> &&
+p="$(gcloud config get-value project)" && [ -n "${p}" ] && echo "プロジェクト: ${p}" &&
+  gcloud iam service-accounts add-iam-policy-binding "adgrams-deployer@${p}.iam.gserviceaccount.com" \
+    --member="user:$(gcloud config get-value account)" --role=roles/iam.serviceAccountTokenCreator --condition=None --project="${p}"
+```
+
+4. `<最後に install・update した版>` と `<ロックの ID>` を替えて貼る
+
+```bash
+(PROJECT_ID="$(gcloud config get-value project)" && [ -n "${PROJECT_ID}" ] && echo "プロジェクト: ${PROJECT_ID}" &&
+  cd ~/adgrams-bundles/adgrams-<最後に install・update した版> &&
   source installer/versions.env &&
   TF_DATA_DIR=~/.adgrams/tfdata/"${PROJECT_ID}" \
     GOOGLE_IMPERSONATE_SERVICE_ACCOUNT="adgrams-deployer@${PROJECT_ID}.iam.gserviceaccount.com" \
     ~/.adgrams/bin/terraform-"${TERRAFORM_VERSION}"/terraform -chdir=infrastructure/terraform force-unlock <ロックの ID>)
 ```
 
-4. 確かめを求められたら `yes` と打つ。外れたら、止まったコマンドを実行し直す
+5. 確かめを求められたら `yes` と打つ。外れたら、止まったコマンドを実行し直す (最後まで進むと、3 で付けた権限も外れる)。実行し直さないなら、3 で付けた権限を外す
+
+```bash
+p="$(gcloud config get-value project)" && [ -n "${p}" ] &&
+  gcloud iam service-accounts remove-iam-policy-binding "adgrams-deployer@${p}.iam.gserviceaccount.com" \
+    --member="user:$(gcloud config get-value account)" --role=roles/iam.serviceAccountTokenCreator --condition=None --project="${p}"
+```
 
 ## 入力値を直す
 
 入力値の正は、入力値のバケットの `terraform.tfvars.json`。取ってきて直し、戻してから install を実行し直す。
 
-1. 取ってくる
+1. 取ってくる。出たプロジェクトが直したい ADgrams のものか確かめる (違えば、[2.1](README.md#21-cloud-shell-を開く) のとおりプロジェクトを選んで Cloud Shell を開き直す)
 
 ```bash
-rm -f ~/adgrams-inputs.json &&
-  gcloud storage cp "gs://${PROJECT_ID}-adgrams-inputs/terraform.tfvars.json" ~/adgrams-inputs.json
+p="$(gcloud config get-value project)" && [ -n "${p}" ] && echo "プロジェクト: ${p}" &&
+  rm -f ~/adgrams-inputs.json &&
+  gcloud storage cp "gs://${p}-adgrams-inputs/terraform.tfvars.json" ~/adgrams-inputs.json
 ```
 
 2. 直す (保存は Ctrl+O → Enter、閉じるのは Ctrl+X)
@@ -81,15 +97,16 @@ nano ~/adgrams-inputs.json
 3. `<最後に install・update を終えた版>` を替えて貼り、戻して install を実行し直す (update が途中で止まったままなら、前の版。先に update を終えてもよい)
 
 ```bash
-gcloud storage cp ~/adgrams-inputs.json "gs://${PROJECT_ID}-adgrams-inputs/terraform.tfvars.json" &&
-  ~/bin/adgrams install --project="${PROJECT_ID}" --version=<最後に install・update を終えた版>
+p="$(jq -r '.project_id // empty' ~/adgrams-inputs.json)" && [ -n "${p}" ] &&
+  gcloud storage cp ~/adgrams-inputs.json "gs://${p}-adgrams-inputs/terraform.tfvars.json" &&
+  ~/bin/adgrams install --project="${p}" --version=<最後に install・update を終えた版>
 ```
 
  - 変更の一覧が出たら、確かめてから `yes` と打つ
  - 名前と形は `infrastructure/terraform/variables.tf`。例は [test.tfvars.json](../../infrastructure/terraform/examples/test.tfvars.json) と [production.tfvars.json](../../infrastructure/terraform/examples/production.tfvars.json)
  - `images` は書かない (インストーラが作る)
  - 前の版の入力値に `"domain": null` が残っていると、plan に `Value for undeclared variable` の警告が出る。止まらないので、そのままでよい (消してもよい)
- - 前の値も残っている (`gcloud storage ls --all-versions "gs://${PROJECT_ID}-adgrams-inputs/"`)
+ - 前の値も残っている (`gcloud storage ls --all-versions "gs://$(jq -r .project_id ~/adgrams-inputs.json)-adgrams-inputs/"`)
 
 ### 後から変えられないもの
 
@@ -182,7 +199,7 @@ Firestore の一般に許す一覧の文書 (`general_write_lists/{媒体}`。�
 
 ## テストの環境で建てるとき
 
- - [2.5](README.md#25-install-する) の変更の一覧が出た後 (独自ドメインの形は 2 回目の install で)、`yes` を打たずに止めて、[入力値を直す](#入力値を直す) で `"kms_protection_level": "SOFTWARE"` と `"deletion_protection": false` を足す ([test.tfvars.json](../../infrastructure/terraform/examples/test.tfvars.json) と同じ)。足したら install を実行し直す (入力値はもう保存されている)。`yes` を打つと HSM と削除保護で建ち、`kms_protection_level` は後から変えられない
+ - [2.4](README.md#24-install-する) の変更の一覧が出た後 (独自ドメインの形は 2 回目の install で)、`yes` を打たずに止めて、[入力値を直す](#入力値を直す) で `"kms_protection_level": "SOFTWARE"` と `"deletion_protection": false` を足す ([test.tfvars.json](../../infrastructure/terraform/examples/test.tfvars.json) と同じ)。足したら install を実行し直す (入力値はもう保存されている)。`yes` を打つと HSM と削除保護で建ち、`kms_protection_level` は後から変えられない
  - `audit_bucket_locked` は `false` (既定) のままにする
  - 本物の広告アカウントを使うなら、テストでも独自ドメインの形にして `mcp_allowed_source_ranges` を絞る (既定の形は絞れない)
  - 終わったら、プロジェクトを削除する
@@ -192,7 +209,7 @@ Firestore の一般に許す一覧の文書 (`general_write_lists/{媒体}`。�
 アナグラムに問い合わせるときに付けるファイルを作る。クラウドのものは何も変えない。
 
 ```bash
-~/bin/adgrams diagnose --project="${PROJECT_ID}" --version=<最後に install・update した版>
+~/bin/adgrams diagnose --version=<最後に install・update した版>
 ```
 
  - 版を付けると、`~/adgrams-bundles` に置いた zip を使う (GitHub につながらなくても動く)
