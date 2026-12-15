@@ -68,7 +68,7 @@ run "lb_shape_keeps_internal_ingress_and_no_cloud_run_iap" {
   }
 
   assert {
-    condition     = google_cloud_run_v2_service.this["mcp"].description == "ADgrams の MCP。LB からだけ受ける (Cloud Armor で送り元と path を絞る)" && google_cloud_run_v2_service.this["frontend"].description == "ADgrams の Frontend。LB からだけ受け、IAP の後ろに置く"
+    condition     = google_cloud_run_v2_service.this["mcp"].description == "Adlogue の MCP。LB からだけ受ける (Cloud Armor で送り元と path を絞る)" && google_cloud_run_v2_service.this["frontend"].description == "Adlogue の Frontend。LB からだけ受け、IAP の後ろに置く"
     error_message = "use_lb = true では、MCP と Frontend の description を今のままにしてください (変えると既存のサービスに差分が出る)。"
   }
 

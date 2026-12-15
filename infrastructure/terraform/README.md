@@ -1,13 +1,13 @@
-# ADgrams の Terraform
+# Adlogue の Terraform
 
-顧客自身の Google Cloud に ADgrams を建てるための Terraform。
+顧客自身の Google Cloud に Adlogue を建てるための Terraform。
 `apply` を実行するのは、顧客のクラウド管理者がインストーラ経由で (自分の Cloud Shell で) 行うときだけ。Claude も CI も `apply` / `destroy` をしない。確かめるのは `fmt`・`validate`・`tflint`・`terraform test` まで。
 
 ## 2 つの形
 
-`app_domain` (ADgrams のドメインそのもの) の有無で形が変わる。
+`app_domain` (Adlogue のドメインそのもの) の有無で形が変わる。
 
-| | 既定 (`app_domain = null`) | 独自ドメイン (`app_domain` あり。例 `adgrams.example.com`・専用に取った `adgrams.jp`) |
+| | 既定 (`app_domain = null`) | 独自ドメイン (`app_domain` あり。例 `adlogue.example.com`・専用に取った `adlogue.jp`) |
 |---|---|---|
 | 画面と MCP の URL | Frontend と MCP の run.app の URL | `{app_domain}`・`mcp.{app_domain}` |
 | Frontend の IAP | Cloud Run に直接付けた IAP (`aud` は `/projects/{番号}/locations/{region}/services/adgrams-frontend`) | ALB の IAP (`aud` は `/projects/{番号}/global/backendServices/{番号}`) |
@@ -69,6 +69,6 @@ terraform providers lock -platform=linux_amd64 -platform=linux_arm64 -platform=d
 | ファイル | 内容 |
 |---|---|
 | `examples/test.tfvars.json` | テスト用。既定の形 (`app_domain` と `mcp_allowed_source_ranges` なし)。`kms_protection_level` が `SOFTWARE`、`audit_bucket_locked` と `deletion_protection` が `false` (プロジェクトごと消せる) |
-| `examples/production.tfvars.json` | 本番の形。独自ドメインの形 (`app_domain` が `adgrams.example.com`)。鍵・ロック・削除保護は既定の値 (HSM・ロックなし・保護あり。HSM とロックは顧客と決めてから)。`mcp_allowed_source_ranges` は claude.ai の出口 (`160.79.104.0/21` と `153.61.208.0/20`。[Anthropic の一覧](https://platform.claude.com/docs/en/api/ip-addresses)) と会社の固定の送り元の例 |
+| `examples/production.tfvars.json` | 本番の形。独自ドメインの形 (`app_domain` が `adlogue.example.com`)。鍵・ロック・削除保護は既定の値 (HSM・ロックなし・保護あり。HSM とロックは顧客と決めてから)。`mcp_allowed_source_ranges` は claude.ai の出口 (`160.79.104.0/21` と `153.61.208.0/20`。[Anthropic の一覧](https://platform.claude.com/docs/en/api/ip-addresses)) と会社の固定の送り元の例 |
 
 例は、値を見比べるためだけに使う。このフォルダに `terraform.tfvars`・`terraform.tfvars.json`・`*.auto.tfvars`・`*.auto.tfvars.json` を置かない。Terraform が自動で読み、入力値のバケットの値を黙って上書きするので、インストーラはそれらがあると止まる。入力値を直す手順は [docs/install/troubleshooting.md](../../docs/install/troubleshooting.md#入力値を直す) にある。

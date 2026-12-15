@@ -1,5 +1,5 @@
 variable "project_id" {
-  description = "ADgrams を建てるプロジェクト ID"
+  description = "Adlogue を建てるプロジェクト ID"
   type        = string
 }
 

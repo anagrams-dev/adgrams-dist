@@ -11,8 +11,8 @@ ADGRAMS_PERSONAL_DOMAINS=(gmail.com googlemail.com)
 
 _INPUTS_PROJECT_ID_MSG='project_id は、プロジェクト ID の形 (英小文字で始まり、英小文字・数字・- の 6〜30 文字) にしてください。'
 _INPUTS_REGION_MSG='region は、asia-northeast1 のようなリージョンの名前にしてください。'
-_INPUTS_APP_DOMAIN_MSG='app_domain は null か、adgrams.example.com の形 (小文字・末尾のドットなし) にしてください。'
-_INPUTS_APP_DOMAIN_ASK_MSG='ドメインは adgrams.example.com の形 (小文字・末尾のドットなし) にするか、使わないなら空のまま Enter してください。'
+_INPUTS_APP_DOMAIN_MSG='app_domain は null か、adlogue.example.com の形 (小文字・末尾のドットなし) にしてください。'
+_INPUTS_APP_DOMAIN_ASK_MSG='ドメインは adlogue.example.com の形 (小文字・末尾のドットなし) にするか、使わないなら空のまま Enter してください。'
 _INPUTS_CLAUDE_AI_MSG='connector_client_ids.claude_ai は、Google のクライアント ID の形 (数字-文字.apps.googleusercontent.com) にしてください。'
 _INPUTS_CLAUDE_CODE_MSG='connector_client_ids.claude_code は、空か、Google のクライアント ID の形 (数字-文字.apps.googleusercontent.com) にしてください。'
 _INPUTS_MEMBER_MSG='iap_accessors の「%s」は、user:・group:・domain: のどれかで始めてください。'
@@ -22,7 +22,7 @@ _INPUTS_CIDR_MSG='mcp_allowed_source_ranges の「%s」は、CIDR (例 160.79.10
 _INPUTS_RANGES_COUNT_MSG='mcp_allowed_source_ranges は 5 つまでにしてください。空なら送り元で絞りません。'
 _INPUTS_RANGES_NEED_APP_DOMAIN_MSG='mcp_allowed_source_ranges で送り元を絞るには、app_domain が要ります (ALB の Cloud Armor で絞るため)。'
 # %s は 2 つとも app_domain。variables.tf では ${coalesce(var.app_domain, "-")}
-_INPUTS_APP_DOMAIN_IS_COMPANY_MSG='app_domain に、IAP を通す会社のドメイン (%s) と同じ値が入っています。会社のドメインそのものを ADgrams に向けると、会社のサイトが止まります。adgrams.%s のようなサブドメインか、ADgrams 専用に取ったドメインにしてください。'
+_INPUTS_APP_DOMAIN_IS_COMPANY_MSG='app_domain に、IAP を通す会社のドメイン (%s) と同じ値が入っています。会社のドメインそのものを Adlogue に向けると、会社のサイトが止まります。adlogue.%s のようなサブドメインか、Adlogue 専用に取ったドメインにしてください。'
 # %s は 2 つとも前の domain の値
 _INPUTS_LEGACY_DOMAIN_MSG='domain は使いません。画面のドメインを app_domain に入れてください (前の domain が %s なら "app_domain": "adgrams.%s")。'
 
@@ -265,21 +265,21 @@ inputs_collect() {
     fi
   else
     local project_id region app_domain claude_ai claude_code accessors ranges runner_domain
-    log_info "ADgrams の入力値を聞きます。どれも秘密ではありません。秘密 (コネクタや媒体アプリの secret など) は、ここに入れないでください。"
+    log_info "Adlogue の入力値を聞きます。どれも秘密ではありません。秘密 (コネクタや媒体アプリの secret など) は、ここに入れないでください。"
     if [ -n "${PROJECT_ID:-}" ]; then
       project_id="${PROJECT_ID}"
       log_info "プロジェクト: ${PROJECT_ID} (ほかのプロジェクトに建てるなら、--project=<プロジェクト ID> を付けて実行し直す)"
     else
-      _inputs_ask project_id "ADgrams を建てるプロジェクトの ID" "" inputs_is_project_id "${_INPUTS_PROJECT_ID_MSG}"
+      _inputs_ask project_id "Adlogue を建てるプロジェクトの ID" "" inputs_is_project_id "${_INPUTS_PROJECT_ID_MSG}"
     fi
     _inputs_ask region "リージョン (東京は asia-northeast1、大阪は asia-northeast2。後から変えられない)" asia-northeast1 inputs_is_region "${_INPUTS_REGION_MSG}"
-    _inputs_ask app_domain "独自ドメイン (決めていなければ空のまま Enter。入れると、画面は https://{ドメイン}、MCP は https://mcp.{ドメイン}。例 adgrams.example.com、専用に取ったドメインなら adgrams.jp)" "" \
+    _inputs_ask app_domain "独自ドメイン (決めていなければ空のまま Enter。入れると、画面は https://{ドメイン}、MCP は https://mcp.{ドメイン}。例 adlogue.example.com、専用に取ったドメインなら adlogue.jp)" "" \
       _inputs_is_optional_domain "${_INPUTS_APP_DOMAIN_ASK_MSG}"
-    _inputs_ask claude_ai "claude.ai のコネクタ用の OAuth クライアントの ID (Google Auth Platform の「クライアント」で作った「ADgrams コネクタ (claude.ai)」の ID。….apps.googleusercontent.com の形。secret は入れない)" "" inputs_is_client_id "${_INPUTS_CLAUDE_AI_MSG}"
+    _inputs_ask claude_ai "claude.ai のコネクタ用の OAuth クライアントの ID (Google Auth Platform の「クライアント」で作った「Adlogue コネクタ (claude.ai)」の ID。….apps.googleusercontent.com の形。secret は入れない)" "" inputs_is_client_id "${_INPUTS_CLAUDE_AI_MSG}"
     _inputs_ask claude_code "Claude Code のコネクタ用の OAuth クライアントの ID (使わないなら空のまま Enter)" "" \
       _inputs_is_optional_client_id "${_INPUTS_CLAUDE_CODE_MSG}"
     runner_domain="$(_inputs_runner_domain)"
-    _inputs_ask_list accessors "ADgrams を使う人の Google アカウントのドメイン (メールアドレスの @ より後ろ。会社のサイトのドメインと違うことがある。カンマで複数。人やグループを直に入れるなら user:・group: で始める)" \
+    _inputs_ask_list accessors "Adlogue を使う人の Google アカウントのドメイン (メールアドレスの @ より後ろ。会社のサイトのドメインと違うことがある。カンマで複数。人やグループを直に入れるなら user:・group: で始める)" \
       _inputs_is_accessor_answer "${_INPUTS_ACCESSOR_ASK_MSG}" 1 1000 \
       "会社のドメインを、1 つ以上入れてください (いないと、誰も管理画面に入れません)。" "${runner_domain}"
     accessors="$(jq -c 'map(if test(":") then . else "domain:" + . end)' <<<"${accessors}")"

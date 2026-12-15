@@ -124,7 +124,7 @@ _diagnose_logs() {
 
 _diagnose_collect() {
   local stamp="$1" region="$2"
-  printf 'ADgrams の診断の情報\n作った時刻 (UTC): %s\nプロジェクト: %s\n' "${stamp}" "${PROJECT_ID}"
+  printf 'Adlogue の診断の情報\n作った時刻 (UTC): %s\nプロジェクト: %s\n' "${stamp}" "${PROJECT_ID}"
   _diagnose_section "配布物の版 (release.json)" jq -er '.version' "${BUNDLE_DIR}/release.json"
   _diagnose_section "最後に install・update した版の記録 (deployed-release.json)" _diagnose_deployed
   _diagnose_section "有効な API" run_gcloud services list --enabled --format='value(config.name)'

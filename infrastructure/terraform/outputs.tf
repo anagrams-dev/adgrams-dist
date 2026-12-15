@@ -1,10 +1,10 @@
 output "project_id" {
-  description = "ADgrams を建てたプロジェクト ID"
+  description = "Adlogue を建てたプロジェクト ID"
   value       = var.project_id
 }
 
 output "region" {
-  description = "ADgrams を建てたリージョン"
+  description = "Adlogue を建てたリージョン"
   value       = var.region
 }
 

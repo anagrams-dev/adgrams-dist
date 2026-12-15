@@ -77,7 +77,7 @@ run "subdomain_shape_keeps_the_same_urls" {
   command = plan
 
   variables {
-    app_domain = "adgrams.example.com"
+    app_domain = "adlogue.example.com"
   }
 
   override_resource {
@@ -99,19 +99,19 @@ run "subdomain_shape_keeps_the_same_urls" {
   }
 
   assert {
-    condition     = output.app_url == "https://adgrams.example.com" && output.mcp_url == "https://mcp.adgrams.example.com/mcp" && output.api_url == "https://adgrams-api-123456789012.asia-northeast1.run.app"
+    condition     = output.app_url == "https://adlogue.example.com" && output.mcp_url == "https://mcp.adlogue.example.com/mcp" && output.api_url == "https://adgrams-api-123456789012.asia-northeast1.run.app"
     error_message = "app_domain があれば、画面と MCP の URL を {app_domain}・mcp.{app_domain} にしてください (API は run.app のまま)。"
   }
 
   assert {
-    condition     = local.app_host == "adgrams.example.com" && local.mcp_host == "mcp.adgrams.example.com"
-    error_message = "app_domain が adgrams.example.com なら、ホスト名を adgrams.example.com・mcp.adgrams.example.com にしてください。"
+    condition     = local.app_host == "adlogue.example.com" && local.mcp_host == "mcp.adlogue.example.com"
+    error_message = "app_domain が adlogue.example.com なら、ホスト名を adlogue.example.com・mcp.adlogue.example.com にしてください。"
   }
 
   assert {
     condition = alltrue([
       for p in ["google", "meta", "yahoo"] :
-      output.media_oauth_redirect_uris[p] == "https://adgrams.example.com/connections/${p}/callback"
+      output.media_oauth_redirect_uris[p] == "https://adlogue.example.com/connections/${p}/callback"
     ])
     error_message = "app_domain があれば、媒体アプリの redirect URI を https://{app_domain} から作ってください。"
   }
@@ -121,7 +121,7 @@ run "dedicated_domain_shape_uses_the_domain_as_is" {
   command = plan
 
   variables {
-    app_domain = "adgrams.jp"
+    app_domain = "adlogue.jp"
   }
 
   override_resource {
@@ -133,27 +133,27 @@ run "dedicated_domain_shape_uses_the_domain_as_is" {
   }
 
   assert {
-    condition     = output.app_url == "https://adgrams.jp" && local.app_url == output.app_url
+    condition     = output.app_url == "https://adlogue.jp" && local.app_url == output.app_url
     error_message = "専用のドメインでも、APP_URL と出力 app_url を https://{app_domain} にしてください (adgrams. を足さない)。"
   }
 
   assert {
-    condition     = output.mcp_url == "https://mcp.adgrams.jp/mcp" && local.mcp_base_url == "https://mcp.adgrams.jp"
+    condition     = output.mcp_url == "https://mcp.adlogue.jp/mcp" && local.mcp_base_url == "https://mcp.adlogue.jp"
     error_message = "専用のドメインでも、MCP_BASE_URL を https://mcp.{app_domain}、出力 mcp_url を https://mcp.{app_domain}/mcp にしてください。"
   }
 
   assert {
     condition = alltrue([
       for p in ["google", "meta", "yahoo"] :
-      output.media_oauth_redirect_uris[p] == "https://adgrams.jp/connections/${p}/callback"
+      output.media_oauth_redirect_uris[p] == "https://adlogue.jp/connections/${p}/callback"
     ])
     error_message = "専用のドメインでも、媒体アプリの redirect URI を https://{app_domain} から作ってください。"
   }
 
   assert {
     condition = jsonencode(output.dns_records) == jsonencode([
-      { name = "adgrams.jp", type = "A", data = "203.0.113.10" },
-      { name = "mcp.adgrams.jp", type = "A", data = "203.0.113.10" },
+      { name = "adlogue.jp", type = "A", data = "203.0.113.10" },
+      { name = "mcp.adlogue.jp", type = "A", data = "203.0.113.10" },
     ])
     error_message = "専用のドメインでも、dns_records を {app_domain}・mcp.{app_domain} の A レコード (ALB の IP) にしてください。"
   }
@@ -173,7 +173,7 @@ run "malformed_app_domain_is_rejected" {
   command = plan
 
   variables {
-    app_domain = "Adgrams.example.com."
+    app_domain = "Adlogue.example.com."
   }
 
   expect_failures = [var.app_domain]
@@ -195,7 +195,7 @@ run "company_subdomain_as_app_domain_plans" {
 
   variables {
     iap_accessors = ["domain:example.com"]
-    app_domain    = "adgrams.example.com"
+    app_domain    = "adlogue.example.com"
   }
 }
 

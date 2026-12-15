@@ -81,7 +81,7 @@ resource "google_logging_project_bucket_config" "audit" {
   project        = var.project_id
   location       = var.location
   bucket_id      = local.bucket_id
-  description    = "ADgrams の監査ログ (docs/install/troubleshooting.md の「アラートごとの意味と対応」)"
+  description    = "Adlogue の監査ログ (docs/install/troubleshooting.md の「アラートごとの意味と対応」)"
   retention_days = var.retention_days
   locked         = var.bucket_locked
 

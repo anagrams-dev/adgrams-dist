@@ -85,7 +85,7 @@ resource "google_compute_router_nat" "this" {
 resource "google_compute_network_firewall_policy" "egress" {
   project     = var.project_id
   name        = "adgrams-egress"
-  description = "ADgrams の外向きの通信。サブネットごとに FQDN で許したホストだけを通し、ほかは拒否する"
+  description = "Adlogue の外向きの通信。サブネットごとに FQDN で許したホストだけを通し、ほかは拒否する"
 }
 
 resource "google_compute_network_firewall_policy_association" "this" {

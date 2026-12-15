@@ -4,13 +4,13 @@
 
 ## インストーラが止まった
 
-出た文を下の表で探し、直してから**同じ版で** (最初に出た `ADgrams <版> を使います` の版を `--version=<その版>` で付けて) 実行し直す。何度実行しても同じ結果になる。
+出た文を下の表で探し、直してから**同じ版で** (最初に出た `Adlogue <版> を使います` の版を `--version=<その版>` で付けて) 実行し直す。何度実行しても同じ結果になる。
 
 | 出た文 | すること |
 |---|---|
 | 事前チェックで、直すものが … つ見つかりました | 並んだものをすべて直す |
 | domain は使いません (事前チェックか「入力値の形が違います」の上に出る) | 前の版の入力値。[入力値を直す](#入力値を直す) で `"domain"` を消し、`"app_domain"` に、画面のドメイン (前の `domain` が `example.com` なら `adgrams.example.com`) を入れる。`"domain": null` だけなら止まらない |
-| app_domain に、IAP を通す会社のドメイン … と同じ値が入っています | 会社のドメインそのものは使えない。`adgrams.<会社のドメイン>` のようなサブドメインか、ADgrams のために取ったドメインにする (保存した入力値なら [入力値を直す](#入力値を直す) で直す。問いに答えて止まったなら、install を実行し直して答え直す) |
+| app_domain に、IAP を通す会社のドメイン … と同じ値が入っています | 会社のドメインそのものは使えない。`adlogue.<会社のドメイン>` のようなサブドメインか、Adlogue のために取ったドメインにする (保存した入力値なら [入力値を直す](#入力値を直す) で直す。問いに答えて止まったなら、install を実行し直して答え直す) |
 | … の権限がありません | 実行する人に、このプロジェクトの `roles/owner` を付ける (グループからでもよい) |
 | 課金が有効ではありません | コンソールの [お支払い](https://console.cloud.google.com/billing/linkedaccount) で、プロジェクトに請求先アカウントをつなぐ |
 | 組織ポリシー … | 組織の管理者に [組織ポリシー](#組織ポリシー) の表を見せ、このプロジェクトの例外を頼む |
@@ -24,7 +24,7 @@
 | IPv6 で Google の API (logging.googleapis.com) につながらず、インストーラが IPv6 を止められませんでした | インストーラは Cloud Shell では IPv6 を自分で止めて進む。Cloud Shell の外で実行したときと、`sudo` が無い・パスワードを求める・設定が効かないとき、[診断](#診断) (手元を変えないので止めない) では止まる。`sudo sysctl -w net.ipv6.conf.all.disable_ipv6=1 net.ipv6.conf.default.disable_ipv6=1` を実行してから、実行し直す |
 | Google の API (logging.googleapis.com) に、IPv4 でも IPv6 でもつながりません | Cloud Shell のネットワークを確かめる。Cloud Shell を開き直してから ([Cloud Shell が切れた](#cloud-shell-が切れた))、実行し直す |
 | plan を作れません・apply が失敗しました | 上に出た Terraform のエラーを直す |
-| 証明書が効きません (独自ドメインのときだけ) | `dig @8.8.8.8 +short A <ADgrams のドメイン>` (`mcp.` の名前も。ALB の IP だけを指すか) と、`dig @8.8.8.8 +short AAAA <ADgrams のドメイン>` (`mcp.` の名前も。AAAA が無いか) と、CAA (親のドメインの CAA が発行元 `pki.goog`・`letsencrypt.org` を許しているか) と、`gcloud certificate-manager certificates list` の状態を見る |
+| 証明書が効きません (独自ドメインのときだけ) | `dig @8.8.8.8 +short A <Adlogue のドメイン>` (`mcp.` の名前も。ALB の IP だけを指すか) と、`dig @8.8.8.8 +short AAAA <Adlogue のドメイン>` (`mcp.` の名前も。AAAA が無いか) と、CAA (親のドメインの CAA が発行元 `pki.goog`・`letsencrypt.org` を許しているか) と、`gcloud certificate-manager certificates list` の状態を見る |
 | この配布物の版 (…) は、…に入れた版 (…) より古いので、install しません | 最後に install・update した版を `--version=<版>` で付けて実行し直す。戻すなら [前の版に戻す](README.md#前の版に戻す) |
 | この配布物の版 (…) は、…に入れた版 (…) より新しいので、install しません | 版を上げるのは [更新](README.md#更新) の update。版を上げずに install し直すなら、入れた版を `--version=<版>` で付ける |
 | 入れた版の記録 (…) が無いのに、adgrams-… が、この配布物 (…) とは別のイメージ (…) で動いています | 出た文の update のコマンドを実行し、求められた版を打つ |
@@ -32,7 +32,7 @@
 | 入れた版の記録 (…) の版 (…) を読めません | 続けない。[診断](#診断) のファイルを付けて、アナグラムに知らせる |
 | Error acquiring the state lock | [state のロックを外す](#state-のロックを外す) |
 | Terraform の出力 … を読めません | `terraform output` が空か、https の URL でない。plan・apply が最後まで通ったかを確かめ、上に出た Terraform のエラーを直してから実行し直す |
-| 動作確認が通りません (「送り元を絞っていない形では返らない答えです」を含む) | 既定の形と、送り元を絞っていない独自ドメインの形では、PRM と MCP が HTTP 403 を返さない。403 は Cloud Run の ingress や組織ポリシーなど、ADgrams の外の止め方が疑わしいので、[組織ポリシー](#組織ポリシー) と Cloud Run のログを見る。直したら実行し直す |
+| 動作確認が通りません (「送り元を絞っていない形では返らない答えです」を含む) | 既定の形と、送り元を絞っていない独自ドメインの形では、PRM と MCP が HTTP 403 を返さない。403 は Cloud Run の ingress や組織ポリシーなど、Adlogue の外の止め方が疑わしいので、[組織ポリシー](#組織ポリシー) と Cloud Run のログを見る。直したら実行し直す |
 | Terraform のフォルダに、Terraform が自動で読む入力値のファイルがあります | 配布物の `infrastructure/terraform` に置いた `terraform.tfvars` などを消す |
 | 置いた公開鍵 (…) が、このランチャの公開鍵と違うか、読めません | 鍵を替えたと契約の書類で知らされたときだけ、`rm ~/adgrams-bundles/release-signing-key.pub.pem` で消し、新しいブロック ([2.2](README.md#22-adgrams-コマンドをインストール)) を貼ってから実行し直す。それ以外は続けず、アナグラムに知らせる |
 | … の署名を確かめられません。展開しません | 続けない。zip と `.sig` を消して、アナグラムに知らせる |
@@ -80,7 +80,7 @@ p="$(gcloud config get-value project)" && [ -n "${p}" ] &&
 
 入力値の正は、入力値のバケットの `terraform.tfvars.json`。取ってきて直し、戻してから install を実行し直す。
 
-1. 取ってくる。出たプロジェクトが直したい ADgrams のものか確かめる (違えば、[2.1](README.md#21-cloud-shell-を開く) のとおりプロジェクトを選んで Cloud Shell を開き直す)
+1. 取ってくる。出たプロジェクトが直したい Adlogue のものか確かめる (違えば、[2.1](README.md#21-cloud-shell-を開く) のとおりプロジェクトを選んで Cloud Shell を開き直す)
 
 ```bash
 p="$(gcloud config get-value project)" && [ -n "${p}" ] && echo "プロジェクト: ${p}" &&
@@ -132,27 +132,27 @@ p="$(jq -r '.project_id // empty' ~/adgrams-inputs.json)" && [ -n "${p}" ] &&
 
 ## 管理者がいなくなったとき
 
-ADgrams の管理者が全員いなくなった (辞めた・止まった) とき、またはオンボーディングで入れたメールが誤っていて誰も管理者として入れないときは、クラウド管理者が Firestore を直して戻す。先に Firestore のデータアクセスの監査ログを有効にして、誰が直したかを残す。
+Adlogue の管理者が全員いなくなった (辞めた・止まった) とき、またはオンボーディングで入れたメールが誤っていて誰も管理者として入れないときは、クラウド管理者が Firestore を直して戻す。先に Firestore のデータアクセスの監査ログを有効にして、誰が直したかを残す。
 
  - 管理者にしたい人が利用者にいれば、`users/{sub}` の `is_admin` を `true` にする
  - 利用者がまだ 1 人もいなければ、`user_invitations` と `system/onboarding` を消す。次に画面を開いた人に、オンボーディングがまた出る
 
 ## 暗号文が壊れたとき
 
-KMS で開けない暗号文 (KMS の鍵の名前を誤って替えた・文書を別の文書から写した) や、形の壊れた文書があると、ADgrams はトークンや secret を使わずに止まる。
+KMS で開けない暗号文 (KMS の鍵の名前を誤って替えた・文書を別の文書から写した) や、形の壊れた文書があると、Adlogue はトークンや secret を使わずに止まる。
 
 | 文書 | 起きること | 直し方 |
 |---|---|---|
 | 媒体連携 (`media_connections/{sub}:{token_set}`) | 交換は `RELINK_REQUIRED` になり、API は ERROR のログを残す。本人の解除と管理者の停止では、文書を捨てる (`unlinked`・`decryption_failed` の記録が残る) | 運用者が媒体連携の画面でつなぎ直す (文書が作り直される)。Firestore を直す必要は無い |
-| 媒体アプリの secret を開けない (形は正しい) | その媒体アプリを使う交換・連携は `MEDIA_UNAVAILABLE` になり、API は「管理者が媒体アプリを確かめて登録し直す」ERROR のログを残す | ADgrams の管理者が、管理画面で `client_secret` (Google 広告は developer token も) を入れ直す。`client_id` を変えなければ、運用者の連携はそのまま使える |
-| 媒体アプリの文書の形が壊れた (暗号文の形が違う・`provider` が path と違う) | 管理画面の `GET /admin/media-apps` と `PUT /admin/media-apps/{provider}` が 500 になる (画面から直せない) | クラウド管理者が Firestore の `media_apps/{provider}` を消し (Firestore のデータアクセスの監査ログに残る)、ADgrams の管理者が管理画面で登録し直す。`client_id` を前と同じにすれば、運用者の連携はそのまま使える |
+| 媒体アプリの secret を開けない (形は正しい) | その媒体アプリを使う交換・連携は `MEDIA_UNAVAILABLE` になり、API は「管理者が媒体アプリを確かめて登録し直す」ERROR のログを残す | Adlogue の管理者が、管理画面で `client_secret` (Google 広告は developer token も) を入れ直す。`client_id` を変えなければ、運用者の連携はそのまま使える |
+| 媒体アプリの文書の形が壊れた (暗号文の形が違う・`provider` が path と違う) | 管理画面の `GET /admin/media-apps` と `PUT /admin/media-apps/{provider}` が 500 になる (画面から直せない) | クラウド管理者が Firestore の `media_apps/{provider}` を消し (Firestore のデータアクセスの監査ログに残る)、Adlogue の管理者が管理画面で登録し直す。`client_id` を前と同じにすれば、運用者の連携はそのまま使える |
 
  - `KMS_KEY_MEDIA_TOKENS` を誤って別の鍵に向けると、全員の媒体連携が次の交換で `relink_required` (`decryption_failed`) になる。鍵の名前は Terraform の出力から入れ、手で替えない
  - Firestore を直接書き換えるのは、上の表と[管理者がいなくなったとき](#管理者がいなくなったとき)・[一般に許す一覧の文書が壊れたとき](#一般に許す一覧の文書が壊れたとき)の「文書を消す」「`is_admin` を直す」ときだけにする。暗号文を手で写したり作ったりしない (暗号文は文書の path に結び付いているので、別の文書では開けない)
 
 ## 一般に許す一覧の文書が壊れたとき
 
-Firestore の一般に許す一覧の文書 (`general_write_lists/{媒体}`。媒体は `google_ads`・`meta`・`yda`・`yss`・`ga4`) の形が壊れる (手で書き換えた・別の文書から写した) と、ADgrams はその媒体の一覧を読めない。壊れた文書は書き換えずに残る。
+Firestore の一般に許す一覧の文書 (`general_write_lists/{媒体}`。媒体は `google_ads`・`meta`・`yda`・`yss`・`ga4`) の形が壊れる (手で書き換えた・別の文書から写した) と、Adlogue はその媒体の一覧を読めない。壊れた文書は書き換えずに残る。
 
 | 場面 | 起きること |
 |---|---|
@@ -167,19 +167,19 @@ Firestore の一般に許す一覧の文書 (`general_write_lists/{媒体}`。�
 
 1. API の ERROR のログで、壊れた媒体を見る
 2. クラウド管理者が、先に Firestore のデータアクセスの監査ログを有効にしてから、Firestore のコンソールで `general_write_lists/<媒体>` を開き、`rows` の行 (`collection`・`kind`・`reason`) を読めるだけ控えてから、文書を消す
-3. 次にその媒体を呼んだとき (か、ADgrams の管理者がその媒体の行を足す・外したとき) に、今の版の勧める行で一覧が作り直される。消した直後から、画面は出るようになる
-4. ADgrams の管理者が「管理 → 一般に許す一覧」で、控えた行と見比べ、足していた行を足し直し、外していた勧める行を外す。前に足し外しした行は、監査ログの `general_write.added`・`general_write.removed` の記録でも分かる ([アラートごとの意味と対応](#アラートごとの意味と対応))
+3. 次にその媒体を呼んだとき (か、Adlogue の管理者がその媒体の行を足す・外したとき) に、今の版の勧める行で一覧が作り直される。消した直後から、画面は出るようになる
+4. Adlogue の管理者が「管理 → 一般に許す一覧」で、控えた行と見比べ、足していた行を足し直し、外していた勧める行を外す。前に足し外しした行は、監査ログの `general_write.added`・`general_write.removed` の記録でも分かる ([アラートごとの意味と対応](#アラートごとの意味と対応))
 
 ## アラートごとの意味と対応
 
-監査のアラート (Cloud Monitoring。`alert_notification_channels` を入れたときだけ作られる) が届いたら、アラート名で下の表を見る。記録は監査ログバケット `adgrams-audit` にあり、ADgrams の管理画面の監査ログ (一覧と CSV) でも見られる (`adgrams-audit-config-changes` だけは、Cloud Logging の管理アクティビティの監査ログ (`_Required`) にある)。
+監査のアラート (Cloud Monitoring。`alert_notification_channels` を入れたときだけ作られる) が届いたら、アラート名で下の表を見る。記録は監査ログバケット `adgrams-audit` にあり、Adlogue の管理画面の監査ログ (一覧と CSV) でも見られる (`adgrams-audit-config-changes` だけは、Cloud Logging の管理アクティビティの監査ログ (`_Required`) にある)。
 
 | アラート | 意味 | すること |
 |---|---|---|
 | `adgrams-audit-config-changes` | 監査の守り (ログのシンク・除外・バケット・ビュー・リンク、KMS の IAM・鍵の版) を変える操作があった | Cloud Logging の管理アクティビティの監査ログで、誰が何を変えたかを見る。心当たりが無ければ、変更を戻し、その人の権限を見直す |
-| `adgrams-admin-self-membership` | ADgrams の管理者が、自分を案件に足した・自分のロールを変えた・自分に管理者の印を付けた | 管理画面の監査ログで、`api.admin_change` の `change.self` が true の記録の人と案件を見る。本人に理由を確かめ、不要なら外す |
+| `adgrams-admin-self-membership` | Adlogue の管理者が、自分を案件に足した・自分のロールを変えた・自分に管理者の印を付けた | 管理画面の監査ログで、`api.admin_change` の `change.self` が true の記録の人と案件を見る。本人に理由を確かめ、不要なら外す |
 | `adgrams-admin-granted` | 管理者になりうる変更があった (管理者の印・管理者の招待・管理者の招待からの登録。オンボーディングを含む) | 監査ログで `change.changes.is_admin.to` が true の記録の、足した人と足された人を見る。心当たりが無ければ、足された人の管理者の印を外し、招待を取り消す |
-| `adgrams-general-write-added` | ADgrams の管理者が、一般に許す一覧に行を足した (「まだ採っていない勧め」を採ったときも)。一般の運用者が、どの案件でも、その媒体の配信中のキャンペーンの中の物とアカウント全体に効く物に、その変更をできるようになった | 管理画面の「管理 → 監査ログ」で、記録の種類を `api.admin_change` (と媒体) に絞り、対象が `general_write.added general_write:<媒体>:<コレクション>:<種類>` の記録を見る。足した人は「本人」、行は「詳細」の `change.changes` の `collection`・`kind`・`reason` (それぞれ `to`) で、勧める行を採ったときは `recommended` の `to` が true。意図した変更なら対応は要らない。意図しないなら、ADgrams の管理者が「管理 → 一般に許す一覧」で、その行の「外す」を押す (監査ログに `general_write.removed` が残る)。足した人に心当たりが無ければ、その人の管理者の印も見直す |
+| `adgrams-general-write-added` | Adlogue の管理者が、一般に許す一覧に行を足した (「まだ採っていない勧め」を採ったときも)。一般の運用者が、どの案件でも、その媒体の配信中のキャンペーンの中の物とアカウント全体に効く物に、その変更をできるようになった | 管理画面の「管理 → 監査ログ」で、記録の種類を `api.admin_change` (と媒体) に絞り、対象が `general_write.added general_write:<媒体>:<コレクション>:<種類>` の記録を見る。足した人は「本人」、行は「詳細」の `change.changes` の `collection`・`kind`・`reason` (それぞれ `to`) で、勧める行を採ったときは `recommended` の `to` が true。意図した変更なら対応は要らない。意図しないなら、Adlogue の管理者が「管理 → 一般に許す一覧」で、その行の「外す」を押す (監査ログに `general_write.removed` が残る)。足した人に心当たりが無ければ、その人の管理者の印も見直す |
 | `adgrams-audit-gaps-high` | 監査の欠落の検知で「高」が見つかった (MCP の実行の前後の記録と、API の交換の記録が合わない) | 管理画面の監査ログの欠落の検知で、見つかった呼び出しを見る。記録が消された・書けなかった疑いがあるので、監査ログバケットのシンクと権限を確かめ、解決しなければ[診断](#診断)のファイルを付けて、アナグラムに知らせる |
 
 ## 組織ポリシー
@@ -188,7 +188,7 @@ Firestore の一般に許す一覧の文書 (`general_write_lists/{媒体}`。�
 
 | 制約 | 要ること |
 |---|---|
-| `run.managed.requireInvokerIam` | 効いていないこと (ADgrams は Cloud Run の呼び出しの IAM を外す。既定の形では MCP を run.app で公開し、独自ドメインの形では LB の後ろに置く) |
+| `run.managed.requireInvokerIam` | 効いていないこと (Adlogue は Cloud Run の呼び出しの IAM を外す。既定の形では MCP を run.app で公開し、独自ドメインの形では LB の後ろに置く) |
 | `run.allowedIngress` | 既定の形: `internal` と `all`。独自ドメイン: `internal` と `internal-and-cloud-load-balancing`。既定の形で `all` が許されていなければ、入力値に独自ドメイン (`app_domain`) を入れて ALB の形で建てる |
 | `run.allowedVPCEgress` | `all-traffic` が許されていること |
 | `run.allowedBinaryAuthorizationPolicies` | Binary Authorization のポリシーを付けないサービスが許されていること |

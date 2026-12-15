@@ -73,8 +73,8 @@ base_run() {
   _base_bucket "${PROJECT_ID}-adgrams-tfstate" "${region}"
   _base_bucket "${PROJECT_ID}-adgrams-inputs" "${region}"
 
-  _base_service_account adgrams-deployer "ADgrams の構築 (Terraform)"
-  _base_service_account adgrams-updater "ADgrams の更新 (Cloud Run のイメージの差し替え)"
+  _base_service_account adgrams-deployer "Adlogue の構築 (Terraform)"
+  _base_service_account adgrams-updater "Adlogue の更新 (Cloud Run のイメージの差し替え)"
   # 要確認: Terraform が作るものが決まったら、roles/owner から絞る
   _base_grant_project "${deployer}" roles/owner
   _base_grant_project "${updater}" roles/run.developer

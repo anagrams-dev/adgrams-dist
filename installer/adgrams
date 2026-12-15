@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ADgrams のインストーラ。Cloud Shell で、ランチャ (~/bin/adgrams) が署名を確かめて展開した後に、引数をそのまま渡して動かす
+# Adlogue のインストーラ。Cloud Shell で、ランチャ (~/bin/adgrams) が署名を確かめて展開した後に、引数をそのまま渡して動かす
 set -euo pipefail
 # plan のファイルには state の値が入るので、作るファイルを本人だけが読めるようにする
 umask 077
@@ -131,7 +131,7 @@ main() {
   if [ -n "${PROJECT_ID}" ] && ! inputs_is_project_id "${PROJECT_ID}"; then
     die "プロジェクト ID の形ではありません: ${PROJECT_ID}"
   fi
-  # Cloud Shell は、開いた後にコンソールでプロジェクトを替えても前のプロジェクトのままなので、ほかの ADgrams を変えないよう確かめる
+  # Cloud Shell は、開いた後にコンソールでプロジェクトを替えても前のプロジェクトのままなので、ほかの Adlogue を変えないよう確かめる
   if [ "${from_gcloud}" -eq 1 ] && [ -n "${PROJECT_ID}" ] && [ "${command}" != diagnose ]; then
     confirm "Cloud Shell で選んでいるプロジェクト ${PROJECT_ID} に ${command} します。違うプロジェクトなら、yes を打たずに止めて、--project=<プロジェクト ID> を付けて実行し直してください。" ||
       die "止めました。何も変えていません。"

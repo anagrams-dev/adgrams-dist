@@ -25,6 +25,7 @@ locals {
   ]))
 }
 
+# 説明を変えると IP が作り直しになり、顧客の A レコードが外れるので、旧名のまま残す
 resource "google_compute_global_address" "this" {
   project     = var.project_id
   name        = "adgrams-lb"
@@ -45,7 +46,7 @@ resource "google_certificate_manager_certificate" "this" {
 resource "google_certificate_manager_certificate_map" "this" {
   project     = var.project_id
   name        = "adgrams"
-  description = "ADgrams の ALB の証明書の map"
+  description = "Adlogue の ALB の証明書の map"
 }
 
 resource "google_certificate_manager_certificate_map_entry" "this" {

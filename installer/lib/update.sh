@@ -81,7 +81,7 @@ update_run() {
   version="$(release_version)"
   region="$(jq -r '.region // empty' "${tfvars}")"
   [ -n "${region}" ] || die "入力値の region を読めません (${tfvars})。"
-  log_info "プロジェクト ${PROJECT_ID} の ADgrams を ${version} に更新します。"
+  log_info "プロジェクト ${PROJECT_ID} の Adlogue を ${version} に更新します。"
   version_check_update "${version}"
 
   updater="$(_update_updater)"

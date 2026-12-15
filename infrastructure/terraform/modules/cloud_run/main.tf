@@ -47,7 +47,7 @@ locals {
 
   services = {
     api = {
-      description = "ADgrams の API。内部からだけ受け、呼べるのは Frontend と MCP の SA だけ"
+      description = "Adlogue の API。内部からだけ受け、呼べるのは Frontend と MCP の SA だけ"
       # 内部からだけ。Frontend と MCP は run.app の URL で、Direct VPC egress を通って呼ぶ
       ingress              = "INGRESS_TRAFFIC_INTERNAL_ONLY"
       invoker_iam_disabled = false
@@ -61,7 +61,7 @@ locals {
       health_path          = "/health/check"
     }
     mcp = {
-      description = var.use_lb ? "ADgrams の MCP。LB からだけ受ける (Cloud Armor で送り元と path を絞る)" : "ADgrams の MCP。run.app で受け、Google のアクセストークンの確かめだけで守る"
+      description = var.use_lb ? "Adlogue の MCP。LB からだけ受ける (Cloud Armor で送り元と path を絞る)" : "Adlogue の MCP。run.app で受け、Google のアクセストークンの確かめだけで守る"
       ingress     = local.edge_ingress
       # allUsers の invoker を付けずに済ませる (ドメイン制限付き共有の組織ポリシーがあっても建つ)。
       # LB の形では ingress が LB からだけなので、LB を通らない呼び出しは届かない
@@ -78,7 +78,7 @@ locals {
       health_path = "/health/check"
     }
     frontend = {
-      description = var.use_lb ? "ADgrams の Frontend。LB からだけ受け、IAP の後ろに置く" : "ADgrams の Frontend。run.app で受け、Cloud Run の IAP の後ろに置く"
+      description = var.use_lb ? "Adlogue の Frontend。LB からだけ受け、IAP の後ろに置く" : "Adlogue の Frontend。run.app で受け、Cloud Run の IAP の後ろに置く"
       ingress     = local.edge_ingress
       # 既定の形では呼び出しの IAM を残し、IAP のサービス エージェントだけに invoker を付ける
       invoker_iam_disabled = var.use_lb

@@ -107,5 +107,5 @@ smoke_run() {
     log_info "MCP の PRM と、トークン無しの /mcp が 401 になることを確かめました。"
   fi
   log_info ""
-  log_info "ブラウザで ${app} を開き、IAP のログインの後に、ADgrams のホームが出ることを確かめてください。"
+  log_info "ブラウザで ${app} を開き、IAP のログインの後に、Adlogue のホームが出ることを確かめてください。"
 }

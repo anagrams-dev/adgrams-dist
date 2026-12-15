@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ADgrams のランチャ。配布物を取り、置いた公開鍵で署名を確かめて展開し、中のインストーラに引数を渡す
+# Adlogue のランチャ。配布物を取り、置いた公開鍵で署名を確かめて展開し、中のインストーラに引数を渡す
 set -euo pipefail
 umask 077
 
@@ -113,13 +113,13 @@ fetch_bundle() {
     verify "${zip}" "${sig}" ||
       die "${zip} の署名を確かめられません。展開しません。zip と .sig を消して、アナグラムに知らせてください。"
   else
-    say "ADgrams ${version} の配布物を取ります。"
+    say "Adlogue ${version} の配布物を取ります。"
     temp_dir
     dir="${TEMP_DIR}"
     base="https://github.com/${DIST_REPOSITORY}/releases/download/${version}"
     if ! curl -fsSL -o "${dir}/bundle.zip" "${base}/adgrams-${version}.zip" ||
       ! curl -fsSL -o "${dir}/bundle.zip.sig" "${base}/adgrams-${version}.zip.sig"; then
-      die "ADgrams ${version} の配布物を取れません。版と通信を確かめてください。GitHub につながらないときは、アナグラムから受け取った zip と .sig を ~/adgrams-bundles に置いてください。"
+      die "Adlogue ${version} の配布物を取れません。版と通信を確かめてください。GitHub につながらないときは、アナグラムから受け取った zip と .sig を ~/adgrams-bundles に置いてください。"
     fi
     verify "${dir}/bundle.zip" "${dir}/bundle.zip.sig" ||
       die "取った配布物の署名を確かめられません。展開しません。アナグラムに知らせてください。"
@@ -179,7 +179,7 @@ main() {
   trap cleanup EXIT
   ensure_key
   if [ -z "${version}" ]; then version="$(latest_version)"; fi
-  say "ADgrams ${version} を使います。実行し直すときは --version=${version} を付けてください (途中で新しい版が出ても、版がずれないように)。"
+  say "Adlogue ${version} を使います。実行し直すときは --version=${version} を付けてください (途中で新しい版が出ても、版がずれないように)。"
   fetch_bundle "${version}"
   cleanup
   if [ "${command}" = fetch ]; then

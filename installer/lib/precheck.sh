@@ -3,7 +3,7 @@
 # データを日本の中に置く。大阪で、使う機能 (FQDN ルール・HSM の鍵など) がすべて使えるかは要確認
 ADGRAMS_SUPPORTED_REGIONS=(asia-northeast1 asia-northeast2)
 
-# ADgrams が CMEK を付けずに作るもの。Firestore は firestore_cmek で選べる
+# Adlogue が CMEK を付けずに作るもの。Firestore は firestore_cmek で選べる
 _PRECHECK_NON_CMEK_SERVICES=(storage.googleapis.com logging.googleapis.com artifactregistry.googleapis.com run.googleapis.com)
 
 _precheck_problem() {
@@ -164,7 +164,7 @@ _precheck_org_policies() {
   fi
 
   if _precheck_policy run.managed.requireInvokerIam && _precheck_enforced "${PRECHECK_POLICY}"; then
-    _precheck_problem "組織ポリシー run.managed.requireInvokerIam が効いています。ADgrams は Cloud Run の呼び出しの IAM を外す (invoker_iam_disabled。既定の形では MCP を run.app で公開し、独自ドメインの形では LB の後ろに置く) ので、このプロジェクトに例外が要ります。"
+    _precheck_problem "組織ポリシー run.managed.requireInvokerIam が効いています。Adlogue は Cloud Run の呼び出しの IAM を外す (invoker_iam_disabled。既定の形では MCP を run.app で公開し、独自ドメインの形では LB の後ろに置く) ので、このプロジェクトに例外が要ります。"
   fi
 
   if _precheck_policy run.allowedIngress; then
@@ -221,7 +221,7 @@ _precheck_org_policies() {
       [ "$(_precheck_verdict "${PRECHECK_POLICY}" "${value}")" != deny ] || missing+=("${value}")
     done
     if [ "${#missing[@]}" -gt 0 ]; then
-      _precheck_problem "組織ポリシー gcp.restrictNonCmekServices で、$(_precheck_join "${missing[@]}") に CMEK が求められています。ADgrams はこれらを CMEK なしで作る (Firestore は firestore_cmek で選べる) ので、例外が要ります。"
+      _precheck_problem "組織ポリシー gcp.restrictNonCmekServices で、$(_precheck_join "${missing[@]}") に CMEK が求められています。Adlogue はこれらを CMEK なしで作る (Firestore は firestore_cmek で選べる) ので、例外が要ります。"
     fi
   fi
 

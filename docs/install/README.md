@@ -1,6 +1,6 @@
-# ADgrams の手順書 (クラウド管理者)
+# Adlogue の手順書 (クラウド管理者)
 
-自社の Google Cloud に ADgrams を建てる手順。**上から順に、1 つずつ行う。** 止まったら [困ったとき](troubleshooting.md) を見る。
+自社の Google Cloud に Adlogue を建てる手順。**上から順に、1 つずつ行う。** 止まったら [困ったとき](troubleshooting.md) を見る。
 
 > [!IMPORTANT]
 > [2.2](#22-adgrams-コマンドをインストール) のブロックは、**手順書のサイトの文書から写す** (サイトができるまでは、アナグラムから契約の書類などで受け取ったブロックを使う)。zip や配布用リポジトリの中のこの文書からは写さない (コマンドごと書き換えられると、見比べが効かない)。その Cloud Shell で初めて adgrams を実行するとき (update でも) に出るフィンガープリントを、**契約の書類**と見比べる。メールやチャットで届いたものは使わない。
@@ -13,10 +13,10 @@
 
 | 決めること | 例 | 注意 |
 |---|---|---|
-| ADgrams のドメイン (任意) | `adgrams.example.com` (会社のドメインのサブドメイン) か `adgrams.jp` (ADgrams のために取ったドメイン) | 入れないと、画面と MCP は Cloud Run の run.app の URL で受ける (既定の形。A レコード・証明書の手順は要らない)。入れると、画面は `https://<ADgrams のドメイン>`、MCP は `https://mcp.<ADgrams のドメイン>/mcp` になる (独自ドメインの形)。IP を絞る決まりがある・独自ドメインが要る・組織ポリシーで Cloud Run を外に出せない、のどれかのときだけ入れる。**会社のドメインそのもの (メールやサイトに使っている `example.com`) は入れない** (下の「ADgrams を使う人の Google アカウントのドメイン」と同じ値は、インストーラが断る)。専用に取るドメインは、会社の名義で取り、自動更新と登録事業者のロックを有効にする (失効すると、他人が取り直して ADgrams の URL を名乗れる)。後から変えると URL が変わる ([形を後から変えるとき](troubleshooting.md#形を後から変えるとき)) |
+| Adlogue のドメイン (任意) | `adlogue.example.com` (会社のドメインのサブドメイン) か `adlogue.jp` (Adlogue のために取ったドメイン) | 入れないと、画面と MCP は Cloud Run の run.app の URL で受ける (既定の形。A レコード・証明書の手順は要らない)。入れると、画面は `https://<Adlogue のドメイン>`、MCP は `https://mcp.<Adlogue のドメイン>/mcp` になる (独自ドメインの形)。IP を絞る決まりがある・独自ドメインが要る・組織ポリシーで Cloud Run を外に出せない、のどれかのときだけ入れる。**会社のドメインそのもの (メールやサイトに使っている `example.com`) は入れない** (下の「Adlogue を使う人の Google アカウントのドメイン」と同じ値は、インストーラが断る)。専用に取るドメインは、会社の名義で取り、自動更新と登録事業者のロックを有効にする (失効すると、他人が取り直して Adlogue の URL を名乗れる)。後から変えると URL が変わる ([形を後から変えるとき](troubleshooting.md#形を後から変えるとき)) |
 | リージョン | `asia-northeast1` | 東京 (`asia-northeast1`) か大阪 (`asia-northeast2`) だけ。**後から変えられない** |
-| プロジェクト ID | `adgrams-prod-1234` | ADgrams だけを置く、新しいプロジェクト。**作るまで社外に出さない** |
-| ADgrams を使う人の Google アカウントのドメイン | `example.com` | 運用者の Google アカウントのメールアドレスの `@` より後ろ (`tanaka@example.com` なら `example.com`)。会社のサイトのドメインと違うことがある。社員なら誰でも画面の入口まで来られ、使えるのは ADgrams の管理者が画面で足した人だけ。個人のドメイン (`gmail.com` など) は入れられない |
+| プロジェクト ID | `adgrams-prod-1234` | Adlogue だけを置く、新しいプロジェクト。**作るまで社外に出さない** |
+| Adlogue を使う人の Google アカウントのドメイン | `example.com` | 運用者の Google アカウントのメールアドレスの `@` より後ろ (`tanaka@example.com` なら `example.com`)。会社のサイトのドメインと違うことがある。社員なら誰でも画面の入口まで来られ、使えるのは Adlogue の管理者が画面で足した人だけ。個人のドメイン (`gmail.com` など) は入れられない |
 | MCP に届いてよい送り元 (任意。0〜5 個) | `160.79.104.0/21,153.61.208.0/20,203.0.113.10/32` | **ドメインを入れたときだけ**聞かれる。claude.ai の出口の 2 つ ([Anthropic の一覧](https://platform.claude.com/docs/en/api/ip-addresses)) と、会社の固定の IP。空にすると絞らない (既定の形は絞れない) |
 
 途中で、次の人に頼む。先に声をかけておく。
@@ -26,7 +26,7 @@
 | アナグラム | 配布用レジストリの読み取り ([1.2](#12-アナグラムに読み取りを頼む)) | いますぐ |
 | 会社のドメインの DNS を持つ人 (専用のドメインなら、登録事業者の画面を操作する人) | A レコード 2 つの追加 (install が出す)。独自ドメインのときだけ | 構築の日 |
 | 組織の管理者 | 組織ポリシーの例外 (事前チェックで止まったときだけ) | 構築の日 |
-| 最初の ADgrams の管理者になる人 | 画面を開いて、管理者を決める (install が終わったらすぐ) | 構築の日 |
+| 最初の Adlogue の管理者になる人 | 画面を開いて、管理者を決める (install が終わったらすぐ) | 構築の日 |
 | Google Workspace の管理者 | OAuth クライアントを信頼済みにする (install の最後に出る) | 構築の後 |
 | claude.ai の組織のオーナー | コネクタの追加 (install の最後に出るものを渡す) | 構築の後 |
 
@@ -39,18 +39,18 @@
 
 ### 2.0 プロジェクトを作る
 
-ADgrams 用のプロジェクトをもう作り、請求先アカウントもつないであるときは、飛ばす。
+Adlogue 用のプロジェクトをもう作り、請求先アカウントもつないであるときは、飛ばす。
 
 コンソールの [プロジェクトの作成](https://console.cloud.google.com/projectcreate) で作る。
 
  - プロジェクト ID は「編集」を押して、[1.1](#11-値と頼む人を決める) で決めたものにする
- - 「請求先アカウント」は、ADgrams の費用を払うものを選ぶ。出ないときは、作った後に [お支払い](https://console.cloud.google.com/billing/linkedaccount) でつなぐ
+ - 「請求先アカウント」は、Adlogue の費用を払うものを選ぶ。出ないときは、作った後に [お支払い](https://console.cloud.google.com/billing/linkedaccount) でつなぐ
  - 「場所」は、会社の組織 (かフォルダ) にする
  - 作ったら、[2.4](#24-install-する) まで続けて進める (間が空くと、ほかの人がインストーラのバケットの名前を先に取れる)
 
 ### 2.1 Cloud Shell を開く
 
-コンソールの上で ADgrams 用のプロジェクトを選び、右上の「Cloud Shell をアクティブにする」で開く。
+コンソールの上で Adlogue 用のプロジェクトを選び、右上の「Cloud Shell をアクティブにする」で開く。
 
  - このプロジェクトの `roles/owner` を持つアカウント (作った人には付いている) で開く
  - `adgrams` は、Cloud Shell で選んでいるプロジェクトに建てる。開き直すときも、プロジェクトを選んでから開く
@@ -64,7 +64,7 @@ ADgrams 用のプロジェクトをもう作り、請求先アカウントもつ
 ```bash
 mkdir -p ~/bin && cat >~/bin/.adgrams.new <<'ADGRAMS_LAUNCHER' &&
 #!/usr/bin/env bash
-# ADgrams のランチャ。配布物を取り、置いた公開鍵で署名を確かめて展開し、中のインストーラに引数を渡す
+# Adlogue のランチャ。配布物を取り、置いた公開鍵で署名を確かめて展開し、中のインストーラに引数を渡す
 set -euo pipefail
 umask 077
 
@@ -178,13 +178,13 @@ fetch_bundle() {
     verify "${zip}" "${sig}" ||
       die "${zip} の署名を確かめられません。展開しません。zip と .sig を消して、アナグラムに知らせてください。"
   else
-    say "ADgrams ${version} の配布物を取ります。"
+    say "Adlogue ${version} の配布物を取ります。"
     temp_dir
     dir="${TEMP_DIR}"
     base="https://github.com/${DIST_REPOSITORY}/releases/download/${version}"
     if ! curl -fsSL -o "${dir}/bundle.zip" "${base}/adgrams-${version}.zip" ||
       ! curl -fsSL -o "${dir}/bundle.zip.sig" "${base}/adgrams-${version}.zip.sig"; then
-      die "ADgrams ${version} の配布物を取れません。版と通信を確かめてください。GitHub につながらないときは、アナグラムから受け取った zip と .sig を ~/adgrams-bundles に置いてください。"
+      die "Adlogue ${version} の配布物を取れません。版と通信を確かめてください。GitHub につながらないときは、アナグラムから受け取った zip と .sig を ~/adgrams-bundles に置いてください。"
     fi
     verify "${dir}/bundle.zip" "${dir}/bundle.zip.sig" ||
       die "取った配布物の署名を確かめられません。展開しません。アナグラムに知らせてください。"
@@ -244,7 +244,7 @@ main() {
   trap cleanup EXIT
   ensure_key
   if [ -z "${version}" ]; then version="$(latest_version)"; fi
-  say "ADgrams ${version} を使います。実行し直すときは --version=${version} を付けてください (途中で新しい版が出ても、版がずれないように)。"
+  say "Adlogue ${version} を使います。実行し直すときは --version=${version} を付けてください (途中で新しい版が出ても、版がずれないように)。"
   fetch_bundle "${version}"
   cleanup
   if [ "${command}" = fetch ]; then
@@ -266,9 +266,9 @@ ADGRAMS_LAUNCHER
 
 ### 2.3 OAuth クライアントを作る
 
-コンソールで、ADgrams 用のプロジェクトに OAuth の構成と、コネクタ用のクライアントを作る (媒体連携用のクライアントは、install の最後の案内で作る)。
+コンソールで、Adlogue 用のプロジェクトに OAuth の構成と、コネクタ用のクライアントを作る (媒体連携用のクライアントは、install の最後の案内で作る)。
 
-<details><summary>1. Google Auth Platform を開き、上のプロジェクトが ADgrams 用のものになっていることを確かめて「開始」を押す</summary>
+<details><summary>1. Google Auth Platform を開き、上のプロジェクトが Adlogue 用のものになっていることを確かめて「開始」を押す</summary>
 
 [Google Auth Platform](https://console.cloud.google.com/auth/overview) を開く。
 
@@ -276,7 +276,7 @@ ADGRAMS_LAUNCHER
 
 </details>
 
-<details><summary>2. アプリ名に <code>ADgrams</code> を入れ、サポートのメールを選んで「次へ」</summary>
+<details><summary>2. アプリ名に <code>Adlogue</code> を入れ、サポートのメールを選んで「次へ」</summary>
 
 ![アプリ情報](images/auth-app-info.png)
 
@@ -300,7 +300,7 @@ ADGRAMS_LAUNCHER
 
 <details><summary>5. 「クライアント」→「クライアントを作成」で、コネクタ用 (claude.ai) を作る</summary>
 
-種類は「ウェブ アプリケーション」、名前は `ADgrams コネクタ (claude.ai)`。承認済みのリダイレクト URI に `https://claude.ai/api/mcp/auth_callback` と `https://claude.com/api/mcp/auth_callback` を足し、「このクライアントを AI 搭載エージェントに使用する」に印を付けて「作成」。
+種類は「ウェブ アプリケーション」、名前は `Adlogue コネクタ (claude.ai)`。承認済みのリダイレクト URI に `https://claude.ai/api/mcp/auth_callback` と `https://claude.com/api/mcp/auth_callback` を足し、「このクライアントを AI 搭載エージェントに使用する」に印を付けて「作成」。
 
 ![コネクタ用のクライアント](images/client-connector.png)
 
@@ -343,7 +343,7 @@ Cloud Shell で実行する。
  - 実行する人に要るもの: このプロジェクトの `roles/owner` と、配布用レジストリの読み取り ([1.2](#12-アナグラムに読み取りを頼む))
  - **止まったら**: 上のエラーを直し、**同じ版で** (`--version=<その版>` を付けて) 同じコマンドを実行し直す。途中で新しい版が出ても、版がずれない
 
-2. ADgrams の管理者に、版を上げたことを伝える (新しい版で増えた勧めの行を、管理画面の「一般に許す一覧」で採るかを決めてもらう)
+2. Adlogue の管理者に、版を上げたことを伝える (新しい版で増えた勧めの行を、管理画面の「一般に許す一覧」で採るかを決めてもらう)
 
 ### 前の版に戻す
 
@@ -352,13 +352,13 @@ Cloud Shell で実行する。
 
  - install では戻せない
  - Cloud Run のコンソールでリビジョンを戻さない (3 つのサービスの版がずれる)
- - 管理画面に「一般に許す一覧」が無い版に戻すと、一般に許す変更は戻した版の行で決まる。会社が外した行が効き直し、足した行は効かなくなる。戻す前に、ADgrams の管理者と確かめる
+ - 管理画面に「一般に許す一覧」が無い版に戻すと、一般に許す変更は戻した版の行で決まる。会社が外した行が効き直し、足した行は効かなくなる。戻す前に、Adlogue の管理者と確かめる
 
 ## アンインストール
 
 テストの後や解約のときは、プロジェクトを削除する (コンソールか `gcloud projects delete <プロジェクト ID>`)。
 
- - 独自ドメインの形なら、DNS の A レコード 2 つ (`<ADgrams のドメイン>` と `mcp.<ADgrams のドメイン>`) も消す (残すと、手放した IP を得た人がこの名前を名乗れる)
+ - 独自ドメインの形なら、DNS の A レコード 2 つ (`<Adlogue のドメイン>` と `mcp.<Adlogue のドメイン>`) も消す (残すと、手放した IP を得た人がこの名前を名乗れる)
  - 専用に取ったドメインを手放すなら、その前に、媒体アプリの redirect URI と、claude.ai のコネクタを消す
 
 ## ほかの文書

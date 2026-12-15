@@ -1,9 +1,9 @@
 {
-  "version": "v6.0.4",
+  "version": "v6.0.5",
   "registry": "asia-northeast1-docker.pkg.dev/adgrams-dist/adgrams",
   "images": {
-    "api": "sha256:63cddf5e705dd3733ebbc4f019843d6d895049d6887c6bfb7dacc45524624ae9",
-    "mcp": "sha256:c9a1556eb955dad3373383472f6d8d75641f339d656d6ae4359ab40669d9d3ae",
-    "frontend": "sha256:a5e4de5cc30363965e5ee16e3d477695831a7c27f9faa5456e3c1020d8b9d929"
+    "api": "sha256:25ae2048c85737a763a744e4ee5d49f94fe967ba3a604678817528d439d89f93",
+    "mcp": "sha256:5d2e55080c4021bd7dab976199f60700d2746d3198e32474351c257ac7279237",
+    "frontend": "sha256:8d854cfb44ba451e94c540ea829a26a5029ec95b16a3a40964f06390370c8533"
   }
 }

@@ -25,7 +25,7 @@ run "dns_stage_plans_only_lb_address_and_registry" {
   command = plan
 
   variables {
-    app_domain = "adgrams.example.com"
+    app_domain = "adlogue.example.com"
   }
 
   plan_options {
@@ -188,8 +188,8 @@ run "dns_stage_plans_only_lb_address_and_registry" {
 
   assert {
     condition = jsonencode(output.dns_records) == jsonencode([
-      { name = "adgrams.example.com", type = "A", data = "203.0.113.10" },
-      { name = "mcp.adgrams.example.com", type = "A", data = "203.0.113.10" },
+      { name = "adlogue.example.com", type = "A", data = "203.0.113.10" },
+      { name = "mcp.adlogue.example.com", type = "A", data = "203.0.113.10" },
     ])
     error_message = "DNS の段では、足す A レコード (dns_records) が、lb の固定の IP だけから出てください。"
   }
@@ -225,7 +225,7 @@ run "app_domain_without_source_ranges_plans" {
   command = plan
 
   variables {
-    app_domain                = "adgrams.example.com"
+    app_domain                = "adlogue.example.com"
     mcp_allowed_source_ranges = []
   }
 }
@@ -234,7 +234,7 @@ run "more_than_five_source_ranges_is_rejected" {
   command = plan
 
   variables {
-    app_domain                = "adgrams.example.com"
+    app_domain                = "adlogue.example.com"
     mcp_allowed_source_ranges = ["10.0.0.0/8", "10.1.0.0/16", "10.2.0.0/16", "10.3.0.0/16", "10.4.0.0/16", "10.5.0.0/16"]
   }
 

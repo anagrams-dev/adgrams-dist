@@ -1,5 +1,5 @@
 variable "project_id" {
-  description = "ADgrams 専用のプロジェクト ID (顧客のもの)"
+  description = "Adlogue 専用のプロジェクト ID (顧客のもの)"
   type        = string
 }
 
@@ -10,19 +10,19 @@ variable "region" {
 }
 
 variable "app_domain" {
-  description = "独自ドメインの形にするときの ADgrams のドメイン (例 adgrams.example.com、専用に取ったドメインなら adgrams.jp)。画面を {app_domain}、MCP を mcp.{app_domain} にし、ALB を作る。顧客の DNS に、2 つの名前の A レコード (出力 dns_records) を足す。null なら ALB を作らず、run.app の URL で受ける"
+  description = "独自ドメインの形にするときの Adlogue のドメイン (例 adlogue.example.com、専用に取ったドメインなら adlogue.jp)。画面を {app_domain}、MCP を mcp.{app_domain} にし、ALB を作る。顧客の DNS に、2 つの名前の A レコード (出力 dns_records) を足す。null なら ALB を作らず、run.app の URL で受ける"
   type        = string
   default     = null
 
   validation {
     condition     = var.app_domain == null || can(regex("^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,}$", coalesce(var.app_domain, "x")))
-    error_message = "app_domain は null か、adgrams.example.com の形 (小文字・末尾のドットなし) にしてください。"
+    error_message = "app_domain は null か、adlogue.example.com の形 (小文字・末尾のドットなし) にしてください。"
   }
 
   # error_message は null のときも組み立てられるので、coalesce で null を文に入れない
   validation {
     condition     = !contains([for m in var.iap_accessors : lower(trimprefix(m, "domain:")) if startswith(m, "domain:")], coalesce(var.app_domain, "-"))
-    error_message = "app_domain に、IAP を通す会社のドメイン (${coalesce(var.app_domain, "-")}) と同じ値が入っています。会社のドメインそのものを ADgrams に向けると、会社のサイトが止まります。adgrams.${coalesce(var.app_domain, "-")} のようなサブドメインか、ADgrams 専用に取ったドメインにしてください。"
+    error_message = "app_domain に、IAP を通す会社のドメイン (${coalesce(var.app_domain, "-")}) と同じ値が入っています。会社のドメインそのものを Adlogue に向けると、会社のサイトが止まります。adlogue.${coalesce(var.app_domain, "-")} のようなサブドメインか、Adlogue 専用に取ったドメインにしてください。"
   }
 }
 

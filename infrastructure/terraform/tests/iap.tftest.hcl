@@ -25,7 +25,7 @@ run "iap_service_agent_is_created_before_frontend_backend" {
   command = plan
 
   variables {
-    app_domain = "adgrams.example.com"
+    app_domain = "adlogue.example.com"
   }
 
   # IAP を付けるバックエンドサービスだけを target にして、サービス エージェントがその依存として先に作られることを確かめる

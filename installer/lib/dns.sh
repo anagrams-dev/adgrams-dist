@@ -58,12 +58,12 @@ _dns_warn() {
   for i in 0 1; do
     others="$(grep -vxF "${ip}" <<<"${answers[i]}" || true)"
     [ -z "${others}" ] ||
-      log_warn "${names[i]} には、ADgrams の ALB (${ip}) ではない A レコード ($(_dns_join "${others}")) があります。会社のサイトなどに使っている名前なら、置き換えずに、入力値の app_domain を直してください。"
+      log_warn "${names[i]} には、Adlogue の ALB (${ip}) ではない A レコード ($(_dns_join "${others}")) があります。会社のサイトなどに使っている名前なら、置き換えずに、入力値の app_domain を直してください。"
   done
   for i in 0 1; do
     aaaa="$(dns_lookup AAAA "${names[i]}")" || continue
     [ -z "${aaaa}" ] ||
-      log_warn "${names[i]} に AAAA レコード ($(_dns_join "${aaaa}")) があります。ADgrams の ALB は IPv4 だけなので、別の IPv6 のアドレスに向いたままだと、証明書の発行と IPv6 での接続が失敗します。消すか、会社のサイトなどに使っている名前なら、入力値の app_domain を直してください。"
+      log_warn "${names[i]} に AAAA レコード ($(_dns_join "${aaaa}")) があります。Adlogue の ALB は IPv4 だけなので、別の IPv6 のアドレスに向いたままだと、証明書の発行と IPv6 での接続が失敗します。消すか、会社のサイトなどに使っている名前なら、入力値の app_domain を直してください。"
   done
   for i in 0 1; do
     if dns_caa "${names[i]}" && _dns_caa_forbids; then
@@ -140,8 +140,8 @@ dns_run() {
   for name in "${names[@]}"; do
     printf '  %-*s  A  %s\n' "${width}" "${name}." "${ip}" >&2
   done
-  log_info " - 会社のドメインのサブドメイン (例 adgrams.example.com) なら: 会社のドメインの DNS を持つ人に足してもらう"
-  log_info " - 専用に取ったドメイン (例 adgrams.jp) なら: ドメインを取った登録事業者 (レジストラ) の DNS の画面で足す"
+  log_info " - 会社のドメインのサブドメイン (例 adlogue.example.com) なら: 会社のドメインの DNS を持つ人に足してもらう"
+  log_info " - 専用に取ったドメイン (例 adlogue.jp) なら: ドメインを取った登録事業者 (レジストラ) の DNS の画面で足す"
   log_info "いま見えている A レコード:"
   for i in "${!names[@]}"; do
     log_info "  ${names[i]}: $(_dns_join "${answers[i]}" "(無い)")"

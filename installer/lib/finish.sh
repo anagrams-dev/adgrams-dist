@@ -8,13 +8,13 @@ finish_next_steps() {
     clients=""
   log_info ""
   log_info "まだなら、次の 5 つを行ってください (済んでいれば要りません)。"
-  log_info " 1. 画面の URL を、最初の ADgrams の管理者になる人に、すぐに渡して開いてもらう (管理者を決めるまでは、社員の誰でも先に決められます。決めた後に、管理者が決めるはずの人だけかを確かめてもらう)"
-  log_info " 2. Google Auth Platform の「クライアント」で、コネクタ用と同じように、媒体連携用のクライアントを作る (種類はウェブ アプリケーション、名前は ADgrams 媒体連携。「AI 搭載エージェントに使用する」の印は付けない)。承認済みのリダイレクト URI には、次を足す:"
+  log_info " 1. 画面の URL を、最初の Adlogue の管理者になる人に、すぐに渡して開いてもらう (管理者を決めるまでは、社員の誰でも先に決められます。決めた後に、管理者が決めるはずの人だけかを確かめてもらう)"
+  log_info " 2. Google Auth Platform の「クライアント」で、コネクタ用と同じように、媒体連携用のクライアントを作る (種類はウェブ アプリケーション、名前は Adlogue 媒体連携。「AI 搭載エージェントに使用する」の印は付けない)。承認済みのリダイレクト URI には、次を足す:"
   log_info "      ${app}/connections/google/callback"
-  log_info "    できたクライアントの ID と secret を、ADgrams の管理者に渡す"
+  log_info "    できたクライアントの ID と secret を、Adlogue の管理者に渡す"
   log_info " 3. MCP の URL (${mcp}) と、コネクタ用 (claude.ai) のクライアントの ID と secret を、claude.ai の組織のオーナーに渡す"
   log_info " 4. Google Workspace の管理者に、管理コンソールの「API の制御」で、コネクタ用 (${clients}) と媒体連携用のクライアントを信頼済みにしてもらう"
-  log_info " 5. 媒体アプリ (Google 広告の開発者トークン・Meta App・Yahoo の API) を、媒体アプリの手順書のとおりに用意する (審査に日数がかかります)。Meta App の「App Secret を要する」を有効にし、GTM のコンテナの「公開」の権限は、ADgrams の案件で責任者の人だけにする"
+  log_info " 5. 媒体アプリ (Google 広告の開発者トークン・Meta App・Yahoo の API) を、媒体アプリの手順書のとおりに用意する (審査に日数がかかります)。Meta App の「App Secret を要する」を有効にし、GTM のコンテナの「公開」の権限は、Adlogue の案件で責任者の人だけにする"
   log_info "secret は渡す人にだけ渡し、チャットやチケットに残さないでください。"
 }
 
@@ -53,7 +53,7 @@ finish_revoke_impersonation() {
       failed=1
     fi
   done
-  [ "${failed}" -eq 1 ] || log_info "${member} から、ADgrams のサービスアカウントになりすます権限を外しました (次に install・update を実行すると、また付きます)。"
+  [ "${failed}" -eq 1 ] || log_info "${member} から、Adlogue のサービスアカウントになりすます権限を外しました (次に install・update を実行すると、また付きます)。"
 }
 
 # finish_other_impersonators <実行した人の member> <SA のメール>...: 外すのは実行した人の分だけなので、前の版の実行や途中で止まった実行が残した分を知らせる

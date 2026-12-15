@@ -4,8 +4,8 @@ variables {
   project_id                = "adgrams-test"
   project_number            = "123456789012"
   region                    = "asia-northeast1"
-  app_host                  = "adgrams.example.com"
-  mcp_host                  = "mcp.adgrams.example.com"
+  app_host                  = "adlogue.example.com"
+  mcp_host                  = "mcp.adlogue.example.com"
   frontend_service_name     = "adgrams-frontend"
   mcp_service_name          = "adgrams-mcp"
   iap_accessors             = ["group:adgrams-users@example.com"]
@@ -87,8 +87,8 @@ run "certificate_uses_load_balancer_authorization" {
   }
 
   variables {
-    app_host = "adgrams.jp"
-    mcp_host = "mcp.adgrams.jp"
+    app_host = "adlogue.jp"
+    mcp_host = "mcp.adlogue.jp"
   }
 
   # DNS 認証を書かなければロードバランサの認証になり、顧客の DNS に CNAME が要らない
@@ -98,23 +98,23 @@ run "certificate_uses_load_balancer_authorization" {
   }
 
   assert {
-    condition     = google_certificate_manager_certificate.this.managed[0].domains == tolist(["adgrams.jp", "mcp.adgrams.jp"])
+    condition     = google_certificate_manager_certificate.this.managed[0].domains == tolist(["adlogue.jp", "mcp.adlogue.jp"])
     error_message = "証明書の名前は、app_host と mcp_host の 2 つにしてください。"
   }
 
   assert {
-    condition     = google_certificate_manager_certificate_map_entry.this["app"].hostname == "adgrams.jp" && google_certificate_manager_certificate_map_entry.this["mcp"].hostname == "mcp.adgrams.jp"
+    condition     = google_certificate_manager_certificate_map_entry.this["app"].hostname == "adlogue.jp" && google_certificate_manager_certificate_map_entry.this["mcp"].hostname == "mcp.adlogue.jp"
     error_message = "証明書の map の entry を、app_host と mcp_host に付けてください。"
   }
 
   assert {
-    condition     = google_compute_url_map.https.default_url_redirect[0].host_redirect == "adgrams.jp"
+    condition     = google_compute_url_map.https.default_url_redirect[0].host_redirect == "adlogue.jp"
     error_message = "URL map は、知らないホスト名を app_host に送ってください。"
   }
 
   # host_rule は set なので [0] で引けない
   assert {
-    condition     = toset([for r in google_compute_url_map.https.host_rule : one(r.hosts)]) == toset(["adgrams.jp", "mcp.adgrams.jp"])
+    condition     = toset([for r in google_compute_url_map.https.host_rule : one(r.hosts)]) == toset(["adlogue.jp", "mcp.adlogue.jp"])
     error_message = "URL map の host_rule を、app_host と mcp_host の 2 つに付けてください。"
   }
 }

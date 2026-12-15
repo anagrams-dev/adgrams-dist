@@ -4,7 +4,7 @@
 resource "google_service_account" "api" {
   project      = var.project_id
   account_id   = local.service_names.api
-  display_name = "ADgrams API"
+  display_name = "Adlogue API"
   description  = "API。Firestore・KMS・一時置き場への署名・監査ログの閲覧"
 
   depends_on = [module.project_services]
@@ -13,7 +13,7 @@ resource "google_service_account" "api" {
 resource "google_service_account" "mcp" {
   project      = var.project_id
   account_id   = local.service_names.mcp
-  display_name = "ADgrams MCP"
+  display_name = "Adlogue MCP"
   description  = "MCP。API を呼び、一時置き場を読むだけ。Firestore・KMS・ログには触れない"
 
   depends_on = [module.project_services]
@@ -22,7 +22,7 @@ resource "google_service_account" "mcp" {
 resource "google_service_account" "frontend" {
   project      = var.project_id
   account_id   = local.service_names.frontend
-  display_name = "ADgrams Frontend"
+  display_name = "Adlogue Frontend"
   description  = "Frontend。API を呼ぶことしかできない"
 
   depends_on = [module.project_services]
